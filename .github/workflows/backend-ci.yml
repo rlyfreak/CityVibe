@@ -1,0 +1,82 @@
+
+name: Backend CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build and test backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: cityvibe_test
+          POSTGRES_USER: cityvibe_test
+          POSTGRES_PASSWORD: ci_test_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U cityvibe_test -d cityvibe_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+      ConnectionStrings__DefaultConnection: "Host=127.0.0.1;Port=5432;Database=cityvibe_test;Username=cityvibe_test;Password=ci_test_password"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Display .NET information
+        run: dotnet --info
+
+      - name: Restore dependencies
+        run: >
+          dotnet restore backend/CityVibe.sln
+          --locked-mode
+          -p:NuGetAudit=true
+          -p:WarningsAsErrors=NU1903%3BNU1904
+
+      - name: Build backend
+        run: >
+          dotnet build backend/CityVibe.sln
+          --configuration Release
+          --no-restore
+
+      - name: Run tests
+        run: >
+          dotnet test backend/CityVibe.sln
+          --configuration Release
+          --no-build
+          --no-restore
+          --logger "trx"
+          --results-directory TestResults
+
+      - name: Validate Docker Compose
+        run: docker compose --env-file .env.example config --quiet
+
+      - name: Restore local tools
+        run: dotnet tool restore
