@@ -1,0 +1,718 @@
+
+openapi: 3.1.0
+
+info:
+  title: CityVibe API
+  version: 1.0.0
+  description: >
+    API мобильного веб-гида CityVibe.
+    Основано на ТЗ v3.0.
+    Статус контракта: DRAFT.
+
+servers:
+  - url: /api/v1
+    description: Same-origin API
+
+security: []
+
+tags:
+  - name: Config
+    description: Конфигурация приложения и доступные возможности
+
+  - name: Dictionaries
+    description: Справочники категорий, интересов и форматов компании
+
+  - name: Places
+    description: Каталог мест, поиск, фильтрация и карточки
+
+  - name: Collections
+    description: Редакционные подборки городских мест
+
+  - name: Media
+    description: Получение разрешённых публичных изображений
+
+  - name: AdminAuth
+    description: Авторизация и сессии сотрудников
+
+  - name: AdminPlaces
+    description: Управление местами и их ревизиями
+
+  - name: AdminCollections
+    description: Управление редакционными подборками
+
+  - name: Moderation
+    description: Очередь модерации контента
+
+  - name: Audit
+    description: Журнал административных действий
+
+paths:
+
+  /config:
+    get:
+      tags: [Config]
+      operationId: getConfig
+      summary: Конфигурация приложения
+      responses:
+        '200':
+          description: Конфигурация
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfigDto'
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /categories:
+    get:
+      tags: [Dictionaries]
+      operationId: getCategories
+      summary: Активные категории
+      responses:
+        '200':
+          description: Список категорий
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CategoryDto'
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /tags:
+    get:
+      tags: [Dictionaries]
+      operationId: getTags
+      summary: Активные теги
+      responses:
+        '200':
+          description: Список тегов
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TagDto'
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /places:
+    get:
+      tags: [Places]
+      operationId: getPlaces
+      summary: Каталог мест
+      description: >
+        Возвращает только опубликованные и актуальные места.
+        AND между группами фильтров.
+        OR внутри одной группы.
+      parameters:
+
+        - name: q
+          in: query
+          schema:
+            type: string
+            maxLength: 100
+
+        - name: category
+          in: query
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              type: string
+
+        - name: company
+          in: query
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              type: string
+
+        - name: interest
+          in: query
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              type: string
+
+        - name: budget_max
+          in: query
+          description: >
+            Максимальный бюджет в рублях на человека.
+            FROM и UNKNOWN исключаются.
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 1000000
+
+        - name: duration_max
+          in: query
+          description: Максимальное время в минутах
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1440
+
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum:
+              - name_asc
+              - price_asc
+            default: name_asc
+
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+            default: 1
+
+        - name: page_size
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+
+      responses:
+        '200':
+          description: Результаты поиска
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PagedPlacesDto'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /places/{slug}:
+    get:
+      tags: [Places]
+      operationId: getPlaceBySlug
+      summary: Карточка места
+      parameters:
+        - $ref: '#/components/parameters/Slug'
+      responses:
+        '200':
+          description: Карточка места
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlaceDetailsDto'
+        '404':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /collections:
+    get:
+      tags: [Collections]
+      operationId: getCollections
+      summary: Публичные подборки
+      responses:
+        '200':
+          description: Список доступных подборок
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CollectionListItemDto'
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /collections/{slug}:
+    get:
+      tags: [Collections]
+      operationId: getCollectionBySlug
+      summary: Карточка подборки
+      parameters:
+        - $ref: '#/components/parameters/Slug'
+      responses:
+        '200':
+          description: Подборка с доступными местами
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CollectionDetailsDto'
+        '404':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /media/{id}:
+    get:
+      tags: [Media]
+      operationId: getMedia
+      summary: Получение публичного изображения
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Изображение
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        '404':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /admin/auth/csrf:
+    $ref: './admin/paths.yaml#/AuthCsrf'
+
+  /admin/auth/me:
+    $ref: './admin/paths.yaml#/AuthMe'
+
+  /admin/auth/login:
+    $ref: './admin/paths.yaml#/AuthLogin'
+
+  /admin/auth/logout:
+    $ref: './admin/paths.yaml#/AuthLogout'
+
+  /admin/places:
+    $ref: './admin/paths.yaml#/AdminPlaces'
+
+  /admin/places/{id}/revisions:
+    $ref: './admin/paths.yaml#/CreatePlaceRevision'
+
+  /admin/place-revisions/{id}:
+    $ref: './admin/paths.yaml#/PlaceRevision'
+
+  /admin/place-revisions/{id}/{action}:
+    $ref: './admin/paths.yaml#/PlaceTransition'
+
+  /admin/places/{id}/suspend:
+    $ref: './admin/paths.yaml#/SuspendPlace'
+
+  /admin/places/{id}/restore:
+    $ref: './admin/paths.yaml#/RestorePlace'
+
+  /admin/collections:
+    $ref: './admin/paths.yaml#/AdminCollections'
+
+  /admin/collections/{id}/revisions:
+    $ref: './admin/paths.yaml#/CreateCollectionRevision'
+
+  /admin/collection-revisions/{id}:
+    $ref: './admin/paths.yaml#/CollectionRevision'
+
+  /admin/collection-revisions/{id}/{action}:
+    $ref: './admin/paths.yaml#/CollectionTransition'
+
+  /admin/collections/{id}/suspend:
+    $ref: './admin/paths.yaml#/SuspendCollection'
+
+  /admin/collections/{id}/restore:
+    $ref: './admin/paths.yaml#/RestoreCollection'
+
+  /admin/moderation/queue:
+    $ref: './admin/paths.yaml#/ModerationQueue'
+
+  /admin/audit:
+    $ref: './admin/paths.yaml#/AuditLog'
+
+
+components:
+
+  securitySchemes:
+
+    SessionCookie:
+      type: apiKey
+      in: cookie
+      name: cityvibe_session
+      description: Сессия ASP.NET Core Identity
+
+    CsrfToken:
+      type: apiKey
+      in: header
+      name: X-CSRF-TOKEN
+      description: Antiforgery request token
+
+  parameters:
+
+    Slug:
+      name: slug
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 100
+
+    AdminId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: Текущий ETag без преобразований
+      schema:
+        type: string
+
+    Page:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 1000
+        default: 1
+
+    PageSize:
+      name: page_size
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+        default: 20
+
+  headers:
+
+    NoStore:
+      description: Запрет кеширования
+      schema:
+        type: string
+        const: no-store
+
+    ETag:
+      description: Версия объекта или ревизии
+      schema:
+        type: string
+      example: '"7"'
+
+    Location:
+      description: Адрес созданного ресурса
+      schema:
+        type: string
+        format: uri-reference
+
+  responses:
+
+    Problem:
+      description: Ошибка API
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ApiProblem'
+
+    RateLimited:
+      description: Превышен лимит запросов
+      headers:
+        Retry-After:
+          description: Время до повторного запроса в секундах
+          schema:
+            type: integer
+            minimum: 1
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ApiProblem'
+
+  schemas:
+
+    PriceType:
+      type: string
+      enum:
+        - FREE
+        - FIXED
+        - RANGE
+        - FROM
+        - UNKNOWN
+
+    TagKind:
+      type: string
+      enum:
+        - interest
+        - company
+
+    DictionaryItemDto:
+      type: object
+      required:
+        - id
+        - slug
+        - name
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        name:
+          type: string
+
+    CategoryDto:
+      $ref: '#/components/schemas/DictionaryItemDto'
+
+    TagDto:
+      allOf:
+        - $ref: '#/components/schemas/DictionaryItemDto'
+        - type: object
+          required:
+            - kind
+          properties:
+            kind:
+              $ref: '#/components/schemas/TagKind'
+
+    ConfigDto:
+      type: object
+      required:
+        - city
+        - features
+      properties:
+        city:
+          $ref: '#/components/schemas/DictionaryItemDto'
+        features:
+          type: object
+          required:
+            - events
+          properties:
+            events:
+              type: boolean
+              const: false
+
+    MediaDto:
+      type: object
+      required:
+        - id
+        - url
+        - altText
+      properties:
+        id:
+          type: string
+          format: uuid
+        url:
+          type: string
+          format: uri-reference
+        altText:
+          type: string
+
+    PlaceListItemDto:
+      type: object
+      required:
+        - id
+        - slug
+        - name
+        - category
+        - address
+        - priceType
+        - priceMinKopecks
+        - priceMaxKopecks
+        - durationMinMinutes
+        - durationMaxMinutes
+        - checkedAt
+        - media
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        name:
+          type: string
+          maxLength: 150
+        category:
+          type: string
+          description: Slug категории
+        address:
+          type: string
+          maxLength: 300
+        priceType:
+          $ref: '#/components/schemas/PriceType'
+        priceMinKopecks:
+          type: [integer, "null"]
+          format: int64
+          maximum: 9007199254740991
+          minimum: 0
+        priceMaxKopecks:
+          type: [integer, "null"]
+          format: int64
+          maximum: 9007199254740991
+          minimum: 0
+        durationMinMinutes:
+          type: [integer, "null"]
+          minimum: 1
+        durationMaxMinutes:
+          type: [integer, "null"]
+          minimum: 1
+        checkedAt:
+          type: string
+          format: date-time
+        media:
+          type: array
+          items:
+            $ref: '#/components/schemas/MediaDto'
+
+    PlaceDetailsDto:
+      allOf:
+        - $ref: '#/components/schemas/PlaceListItemDto'
+        - type: object
+          required:
+            - description
+            - openingHours
+            - tags
+            - ageLabel
+            - officialSourceUrl
+            - websiteUrl
+            - mapUrl
+          properties:
+            description:
+              type: string
+              maxLength: 2000
+            openingHours:
+              type: [string, "null"]
+            tags:
+              type: array
+              items:
+                $ref: '#/components/schemas/TagDto'
+            ageLabel:
+              type: [string, "null"]
+            officialSourceUrl:
+              type: string
+              format: uri
+              pattern: '^https://'
+            websiteUrl:
+              type: [string, "null"]
+              format: uri
+              pattern: '^https://'
+            mapUrl:
+              type: string
+              format: uri
+              pattern: '^https://'
+
+    PagedPlacesDto:
+      type: object
+      required:
+        - items
+        - page
+        - pageSize
+        - total
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlaceListItemDto'
+        page:
+          type: integer
+          minimum: 1
+          maximum: 1000
+        pageSize:
+          type: integer
+          minimum: 1
+          maximum: 50
+        total:
+          type: integer
+          minimum: 0
+
+    CollectionListItemDto:
+      type: object
+      required:
+        - id
+        - slug
+        - title
+        - description
+        - placeCount
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        placeCount:
+          type: integer
+          minimum: 1
+
+    CollectionDetailsDto:
+      allOf:
+        - $ref: '#/components/schemas/CollectionListItemDto'
+        - type: object
+          required:
+            - places
+          properties:
+            places:
+              type: array
+              minItems: 1
+              items:
+                $ref: '#/components/schemas/PlaceListItemDto'
+
+    ApiProblem:
+      type: object
+      required:
+        - type
+        - title
+        - status
+        - code
+        - traceId
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        code:
+          type: string
+        traceId:
+          type: string
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string

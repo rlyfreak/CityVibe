@@ -1,0 +1,12 @@
+{
+    "code":  "VALIDATION_ERROR",
+    "traceId":  "demo-trace-id",
+    "errors":  {
+                   "budget_max":  [
+                                      "Budget must be between 0 and 1000000."
+                                  ]
+               },
+    "type":  "about:blank",
+    "title":  "Validation failed",
+    "status":  400
+}
