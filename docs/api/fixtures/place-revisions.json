@@ -1,0 +1,408 @@
+[
+  {
+    "id": "40000000-0000-4000-8000-000000000001",
+    "placeId": "20000000-0000-4000-8000-000000000001",
+    "revisionNo": 1,
+    "status": "PUBLISHED",
+    "authorId": "30000000-0000-4000-8000-000000000001",
+    "name": "Демо-галерея",
+    "description": "Синтетическая карточка для разработки и тестирования CityVibe.",
+    "categoryId": "50000000-0000-4000-8000-000000000001",
+    "address": "Демонстрационный адрес 1",
+    "priceType": "FIXED",
+    "priceMinKopecks": 50000,
+    "priceMaxKopecks": 50000,
+    "durationMinMinutes": 40,
+    "durationMaxMinutes": 60,
+    "openingHours": "11:00-19:00",
+    "websiteUrl": null,
+    "mapUrl": "https://example.com/map",
+    "ageLabel": "6+",
+    "checkedAt": "2026-11-24T19:00:00Z",
+    "reviewDueAt": "2026-12-24T19:00:00Z",
+    "tagIds": [
+      "51000000-0000-4000-8000-000000000001",
+      "51000000-0000-4000-8000-000000000003",
+      "51000000-0000-4000-8000-000000000007",
+      "51000000-0000-4000-8000-000000000008",
+      "51000000-0000-4000-8000-000000000009"
+    ],
+    "sources": [
+      {
+        "id": "60000000-0000-4000-8000-000000000001",
+        "sourceUrl": "https://example.com/source",
+        "sourceType": "official",
+        "checkedAt": "2026-11-24T19:00:00Z",
+        "evidenceNote": "Демонстрационный источник"
+      }
+    ],
+    "media": []
+  },
+  {
+    "id": "40000000-0000-4000-8000-000000000002",
+    "placeId": "20000000-0000-4000-8000-000000000002",
+    "revisionNo": 1,
+    "status": "PUBLISHED",
+    "authorId": "30000000-0000-4000-8000-000000000001",
+    "name": "Демо-кафе",
+    "description": "Синтетическая карточка для разработки и тестирования CityVibe.",
+    "categoryId": "50000000-0000-4000-8000-000000000002",
+    "address": "Демонстрационный адрес 2",
+    "priceType": "FROM",
+    "priceMinKopecks": 70000,
+    "priceMaxKopecks": null,
+    "durationMinMinutes": 30,
+    "durationMaxMinutes": 90,
+    "openingHours": "09:00-22:00",
+    "websiteUrl": null,
+    "mapUrl": "https://example.com/map",
+    "ageLabel": "0+",
+    "checkedAt": "2026-11-24T19:00:00Z",
+    "reviewDueAt": "2026-12-24T19:00:00Z",
+    "tagIds": [
+      "51000000-0000-4000-8000-000000000004",
+      "51000000-0000-4000-8000-000000000008",
+      "51000000-0000-4000-8000-000000000010"
+    ],
+    "sources": [
+      {
+        "id": "60000000-0000-4000-8000-000000000002",
+        "sourceUrl": "https://example.com/source",
+        "sourceType": "official",
+        "checkedAt": "2026-11-24T19:00:00Z",
+        "evidenceNote": "Демонстрационный источник"
+      }
+    ],
+    "media": []
+  },
+  {
+    "id": "40000000-0000-4000-8000-000000000003",
+    "placeId": "20000000-0000-4000-8000-000000000003",
+    "revisionNo": 1,
+    "status": "PUBLISHED",
+    "authorId": "30000000-0000-4000-8000-000000000001",
+    "name": "Демо-музей",
+    "description": "Синтетическая карточка для разработки и тестирования CityVibe.",
+    "categoryId": "50000000-0000-4000-8000-000000000001",
+    "address": "Демонстрационный адрес 3",
+    "priceType": "RANGE",
+    "priceMinKopecks": 30000,
+    "priceMaxKopecks": 60000,
+    "durationMinMinutes": 60,
+    "durationMaxMinutes": 90,
+    "openingHours": "10:00-18:00",
+    "websiteUrl": null,
+    "mapUrl": "https://example.com/map",
+    "ageLabel": "6+",
+    "checkedAt": "2026-11-24T19:00:00Z",
+    "reviewDueAt": "2026-12-24T19:00:00Z",
+    "tagIds": [
+      "51000000-0000-4000-8000-000000000001",
+      "51000000-0000-4000-8000-000000000003",
+      "51000000-0000-4000-8000-000000000008"
+    ],
+    "sources": [
+      {
+        "id": "60000000-0000-4000-8000-000000000003",
+        "sourceUrl": "https://example.com/source",
+        "sourceType": "official",
+        "checkedAt": "2026-11-24T19:00:00Z",
+        "evidenceNote": "Демонстрационный источник"
+      }
+    ],
+    "media": []
+  },
+  {
+    "id": "40000000-0000-4000-8000-000000000004",
+    "placeId": "20000000-0000-4000-8000-000000000004",
+    "revisionNo": 1,
+    "status": "PUBLISHED",
+    "authorId": "30000000-0000-4000-8000-000000000001",
+    "name": "Демо-парк",
+    "description": "Синтетическая карточка для разработки и тестирования CityVibe.",
+    "categoryId": "50000000-0000-4000-8000-000000000004",
+    "address": "Демонстрационный адрес 4",
+    "priceType": "FREE",
+    "priceMinKopecks": 0,
+    "priceMaxKopecks": 0,
+    "durationMinMinutes": 30,
+    "durationMaxMinutes": 120,
+    "openingHours": "Круглосуточно",
+    "websiteUrl": null,
+    "mapUrl": "https://example.com/map",
+    "ageLabel": "0+",
+    "checkedAt": "2026-11-24T19:00:00Z",
+    "reviewDueAt": "2026-12-24T19:00:00Z",
+    "tagIds": [
+      "51000000-0000-4000-8000-000000000001",
+      "51000000-0000-4000-8000-000000000002",
+      "51000000-0000-4000-8000-000000000007",
+      "51000000-0000-4000-8000-000000000010",
+      "51000000-0000-4000-8000-000000000011"
+    ],
+    "sources": [
+      {
+        "id": "60000000-0000-4000-8000-000000000004",
+        "sourceUrl": "https://example.com/source",
+        "sourceType": "official",
+        "checkedAt": "2026-11-24T19:00:00Z",
+        "evidenceNote": "Демонстрационный источник"
+      }
+    ],
+    "media": []
+  },
+  {
+    "id": "40000000-0000-4000-8000-000000000005",
+    "placeId": "20000000-0000-4000-8000-000000000005",
+    "revisionNo": 1,
+    "status": "PUBLISHED",
+    "authorId": "30000000-0000-4000-8000-000000000001",
+    "name": "Демо-студия",
+    "description": "Синтетическая карточка для разработки и тестирования CityVibe.",
+    "categoryId": "50000000-0000-4000-8000-000000000006",
+    "address": "Демонстрационный адрес 5",
+    "priceType": "UNKNOWN",
+    "priceMinKopecks": null,
+    "priceMaxKopecks": null,
+    "durationMinMinutes": null,
+    "durationMaxMinutes": null,
+    "openingHours": null,
+    "websiteUrl": null,
+    "mapUrl": "https://example.com/map",
+    "ageLabel": "12+",
+    "checkedAt": "2026-11-24T19:00:00Z",
+    "reviewDueAt": "2026-12-24T19:00:00Z",
+    "tagIds": [
+      "51000000-0000-4000-8000-000000000003",
+      "51000000-0000-4000-8000-000000000005",
+      "51000000-0000-4000-8000-000000000007",
+      "51000000-0000-4000-8000-000000000008"
+    ],
+    "sources": [
+      {
+        "id": "60000000-0000-4000-8000-000000000005",
+        "sourceUrl": "https://example.com/source",
+        "sourceType": "official",
+        "checkedAt": "2026-11-24T19:00:00Z",
+        "evidenceNote": "Демонстрационный источник"
+      }
+    ],
+    "media": []
+  },
+  {
+    "id": "40000000-0000-4000-8000-000000000006",
+    "placeId": "20000000-0000-4000-8000-000000000006",
+    "revisionNo": 1,
+    "status": "DRAFT",
+    "authorId": "30000000-0000-4000-8000-000000000001",
+    "name": "Демо-черновик",
+    "description": "Черновик для проверки редактора: правка и отправка на модерацию.",
+    "categoryId": "50000000-0000-4000-8000-000000000006",
+    "address": "Демонстрационный адрес 6",
+    "priceType": "RANGE",
+    "priceMinKopecks": 20000,
+    "priceMaxKopecks": 60000,
+    "durationMinMinutes": 45,
+    "durationMaxMinutes": 90,
+    "openingHours": "12:00-20:00",
+    "websiteUrl": null,
+    "mapUrl": "https://example.com/map",
+    "ageLabel": "12+",
+    "checkedAt": "2026-11-25T08:00:00Z",
+    "reviewDueAt": "2026-12-25T08:00:00Z",
+    "tagIds": [
+      "51000000-0000-4000-8000-000000000003",
+      "51000000-0000-4000-8000-000000000001"
+    ],
+    "sources": [
+      {
+        "id": "60000000-0000-4000-8000-000000000006",
+        "sourceUrl": "https://example.com/source",
+        "sourceType": "official",
+        "checkedAt": "2026-11-25T08:00:00Z",
+        "evidenceNote": "Демонстрационный источник"
+      }
+    ],
+    "media": []
+  },
+  {
+    "id": "40000000-0000-4000-8000-000000000007",
+    "placeId": "20000000-0000-4000-8000-000000000007",
+    "revisionNo": 1,
+    "status": "PENDING_REVIEW",
+    "authorId": "30000000-0000-4000-8000-000000000001",
+    "name": "Демо-место на проверке",
+    "description": "Ревизия в очереди модерации: take → approve → publish.",
+    "categoryId": "50000000-0000-4000-8000-000000000003",
+    "address": "Демонстрационный адрес 7",
+    "priceType": "FIXED",
+    "priceMinKopecks": 40000,
+    "priceMaxKopecks": 40000,
+    "durationMinMinutes": 60,
+    "durationMaxMinutes": 120,
+    "openingHours": "14:00-23:00",
+    "websiteUrl": null,
+    "mapUrl": "https://example.com/map",
+    "ageLabel": "12+",
+    "checkedAt": "2026-11-25T08:30:00Z",
+    "reviewDueAt": "2026-12-25T08:30:00Z",
+    "tagIds": [
+      "51000000-0000-4000-8000-000000000005",
+      "51000000-0000-4000-8000-000000000010"
+    ],
+    "sources": [
+      {
+        "id": "60000000-0000-4000-8000-000000000007",
+        "sourceUrl": "https://example.com/source",
+        "sourceType": "official",
+        "checkedAt": "2026-11-25T08:30:00Z",
+        "evidenceNote": "Демонстрационный источник"
+      }
+    ],
+    "media": []
+  },
+  {
+    "id": "40000000-0000-4000-8000-000000000008",
+    "placeId": "20000000-0000-4000-8000-000000000008",
+    "revisionNo": 1,
+    "status": "PUBLISHED",
+    "authorId": "30000000-0000-4000-8000-000000000001",
+    "name": "Демо-скрытое место",
+    "description": "Объект скрыт модератором. Старая опубликованная ревизия — не восстанавливается автоматически.",
+    "categoryId": "50000000-0000-4000-8000-000000000002",
+    "address": "Демонстрационный адрес 8",
+    "priceType": "RANGE",
+    "priceMinKopecks": 50000,
+    "priceMaxKopecks": 120000,
+    "durationMinMinutes": 60,
+    "durationMaxMinutes": 150,
+    "openingHours": "12:00-23:00",
+    "websiteUrl": null,
+    "mapUrl": "https://example.com/map",
+    "ageLabel": "16+",
+    "checkedAt": "2026-11-18T09:00:00Z",
+    "reviewDueAt": "2026-12-18T09:00:00Z",
+    "tagIds": [
+      "51000000-0000-4000-8000-000000000004",
+      "51000000-0000-4000-8000-000000000010"
+    ],
+    "sources": [
+      {
+        "id": "60000000-0000-4000-8000-000000000008",
+        "sourceUrl": "https://example.com/source",
+        "sourceType": "official",
+        "checkedAt": "2026-11-18T09:00:00Z",
+        "evidenceNote": "Демонстрационный источник"
+      }
+    ],
+    "media": []
+  },
+  {
+    "id": "40000000-0000-4000-8000-000000000108",
+    "placeId": "20000000-0000-4000-8000-000000000008",
+    "revisionNo": 2,
+    "status": "APPROVED",
+    "authorId": "30000000-0000-4000-8000-000000000001",
+    "name": "Демо-скрытое место",
+    "description": "Повторная проверка завершена: цены и режим работы подтверждены источником.",
+    "categoryId": "50000000-0000-4000-8000-000000000002",
+    "address": "Демонстрационный адрес 8",
+    "priceType": "RANGE",
+    "priceMinKopecks": 60000,
+    "priceMaxKopecks": 130000,
+    "durationMinMinutes": 60,
+    "durationMaxMinutes": 150,
+    "openingHours": "12:00-23:00",
+    "websiteUrl": null,
+    "mapUrl": "https://example.com/map",
+    "ageLabel": "16+",
+    "checkedAt": "2026-11-24T19:00:00Z",
+    "reviewDueAt": "2026-12-24T19:00:00Z",
+    "tagIds": [
+      "51000000-0000-4000-8000-000000000004",
+      "51000000-0000-4000-8000-000000000010"
+    ],
+    "sources": [
+      {
+        "id": "60000000-0000-4000-8000-000000000108",
+        "sourceUrl": "https://example.com/source",
+        "sourceType": "official",
+        "checkedAt": "2026-11-24T19:00:00Z",
+        "evidenceNote": "Повторная проверка после жалобы"
+      }
+    ],
+    "media": []
+  },
+  {
+    "id": "40000000-0000-4000-8000-000000000009",
+    "placeId": "20000000-0000-4000-8000-000000000009",
+    "revisionNo": 1,
+    "status": "PUBLISHED",
+    "authorId": "30000000-0000-4000-8000-000000000001",
+    "name": "Демо-просроченное место",
+    "description": "Проверка просрочена: объект ACTIVE, но публично недоступен до перепроверки.",
+    "categoryId": "50000000-0000-4000-8000-000000000001",
+    "address": "Демонстрационный адрес 9",
+    "priceType": "FREE",
+    "priceMinKopecks": 0,
+    "priceMaxKopecks": 0,
+    "durationMinMinutes": 45,
+    "durationMaxMinutes": 90,
+    "openingHours": "10:00-18:00",
+    "websiteUrl": null,
+    "mapUrl": "https://example.com/map",
+    "ageLabel": "6+",
+    "checkedAt": "2026-10-01T09:00:00Z",
+    "reviewDueAt": "2026-10-31T09:00:00Z",
+    "tagIds": [
+      "51000000-0000-4000-8000-000000000001",
+      "51000000-0000-4000-8000-000000000003"
+    ],
+    "sources": [
+      {
+        "id": "60000000-0000-4000-8000-000000000009",
+        "sourceUrl": "https://example.com/source",
+        "sourceType": "official",
+        "checkedAt": "2026-10-01T09:00:00Z",
+        "evidenceNote": "Демонстрационный источник"
+      }
+    ],
+    "media": []
+  },
+  {
+    "id": "40000000-0000-4000-8000-000000000010",
+    "placeId": "20000000-0000-4000-8000-000000000010",
+    "revisionNo": 1,
+    "status": "NEEDS_INFO",
+    "authorId": "30000000-0000-4000-8000-000000000001",
+    "name": "Демо-место с замечаниями",
+    "description": "Возвращено модератором: редактор создаёт новую ревизию с исправлениями.",
+    "categoryId": "50000000-0000-4000-8000-000000000005",
+    "address": "Демонстрационный адрес 10",
+    "priceType": "FROM",
+    "priceMinKopecks": 50000,
+    "priceMaxKopecks": null,
+    "durationMinMinutes": 60,
+    "durationMaxMinutes": 120,
+    "openingHours": "10:00-21:00",
+    "websiteUrl": null,
+    "mapUrl": "https://example.com/map",
+    "ageLabel": "12+",
+    "checkedAt": "2026-11-23T09:00:00Z",
+    "reviewDueAt": "2026-12-23T09:00:00Z",
+    "tagIds": [
+      "51000000-0000-4000-8000-000000000002",
+      "51000000-0000-4000-8000-000000000010"
+    ],
+    "sources": [
+      {
+        "id": "60000000-0000-4000-8000-000000000010",
+        "sourceUrl": "https://example.com/source",
+        "sourceType": "official",
+        "checkedAt": "2026-11-23T09:00:00Z",
+        "evidenceNote": "Демонстрационный источник"
+      }
+    ],
+    "media": []
+  }
+]

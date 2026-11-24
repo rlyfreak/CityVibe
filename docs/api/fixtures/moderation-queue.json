@@ -1,0 +1,27 @@
+{
+  "page": 1,
+  "pageSize": 20,
+  "total": 2,
+  "items": [
+    {
+      "entityType": "place",
+      "entityId": "20000000-0000-4000-8000-000000000007",
+      "revisionId": "40000000-0000-4000-8000-000000000007",
+      "revisionNo": 1,
+      "title": "Демо-место на проверке",
+      "status": "PENDING_REVIEW",
+      "authorId": "30000000-0000-4000-8000-000000000001",
+      "submittedAt": "2026-11-25T08:35:00Z"
+    },
+    {
+      "entityType": "collection",
+      "entityId": "90000000-0000-4000-8000-000000000005",
+      "revisionId": "80000000-0000-4000-8000-000000000005",
+      "revisionNo": 1,
+      "title": "Демо-подборка на проверке",
+      "status": "PENDING_REVIEW",
+      "authorId": "30000000-0000-4000-8000-000000000001",
+      "submittedAt": "2026-11-25T09:35:00Z"
+    }
+  ]
+}
