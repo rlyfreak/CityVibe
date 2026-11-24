@@ -9,11 +9,11 @@
 *.user
 *.userosscache
 *.sln.docstates
-*.env
-*.env.*
-!.env.example
+
+# Environment and secrets
 .env
 .env.*
+!.env.example
 
 # User-specific files (MonoDevelop/Xamarin Studio)
 *.userprefs
@@ -48,8 +48,11 @@ obj/x86/
 bld/
 [Oo]bj/
 [Oo]ut/
+[Bb]in/
 [Ll]og/
 [Ll]ogs/
+TestResults/
+
 
 # Build results on 'Bin' directories
 **/[Bb]in/*
