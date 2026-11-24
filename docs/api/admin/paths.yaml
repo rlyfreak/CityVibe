@@ -1,0 +1,724 @@
+
+AuthCsrf:
+  get:
+    tags: [AdminAuth]
+    operationId: getCsrfToken
+    summary: Получение CSRF-токена
+    security: []
+    responses:
+      '200':
+        description: CSRF-токен
+        headers:
+          Cache-Control:
+            $ref: '../openapi.yaml#/components/headers/NoStore'
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/CsrfDto'
+      default:
+        $ref: '../openapi.yaml#/components/responses/Problem'
+
+AuthMe:
+  get:
+    tags: [AdminAuth]
+    operationId: getCurrentUser
+    summary: Получение текущего сотрудника
+    security:
+      - SessionCookie: []
+    responses:
+      '200':
+        description: Текущий сотрудник
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/CurrentUserDto'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Problem'
+      default:
+        $ref: '../openapi.yaml#/components/responses/Problem'
+
+AuthLogin:
+  post:
+    tags: [AdminAuth]
+    operationId: login
+    summary: Вход сотрудника
+    security:
+      - CsrfToken: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: './schemas.yaml#/LoginRequest'
+    responses:
+      '200':
+        description: Сессия создана, установлена cookie
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/CurrentUserDto'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Problem'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Problem'
+      '429':
+        $ref: '../openapi.yaml#/components/responses/RateLimited'
+      default:
+        $ref: '../openapi.yaml#/components/responses/Problem'
+
+AuthLogout:
+  post:
+    tags: [AdminAuth]
+    operationId: logout
+    summary: Завершение сессии
+    security:
+      - SessionCookie: []
+        CsrfToken: []
+    responses:
+      '204':
+        description: Сессия завершена
+      default:
+        $ref: '../openapi.yaml#/components/responses/Problem'
+
+AdminPlaces:
+  get:
+    tags: [AdminPlaces]
+    operationId: getAdminPlaces
+    summary: Административный каталог
+    security:
+      - SessionCookie: []
+    parameters:
+      - $ref: '../openapi.yaml#/components/parameters/Page'
+      - $ref: '../openapi.yaml#/components/parameters/PageSize'
+      - name: q
+        in: query
+        schema: {type: string, maxLength: 100}
+      - name: status
+        in: query
+        schema:
+          $ref: './schemas.yaml#/ObjectStatus'
+    responses:
+      '200':
+        description: Список объектов
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/PagedAdminPlaces'
+      default:
+        $ref: '../openapi.yaml#/components/responses/Problem'
+
+  post:
+    tags: [AdminPlaces]
+    operationId: createPlace
+    summary: Создание места и первого черновика
+    description: Требуется роль Editor
+    security:
+      - SessionCookie: []
+        CsrfToken: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: './schemas.yaml#/CreatePlaceRequest'
+    responses:
+      '201':
+        description: Место и черновик созданы
+        headers:
+          Location:
+            $ref: '../openapi.yaml#/components/headers/Location'
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/AdminPlaceDto'
+      '409':
+        $ref: '../openapi.yaml#/components/responses/Problem'
+      default:
+        $ref: '../openapi.yaml#/components/responses/Problem'
+
+CreatePlaceRevision:
+  parameters:
+    - $ref: '../openapi.yaml#/components/parameters/AdminId'
+
+  post:
+    tags: [AdminPlaces]
+    operationId: createPlaceRevision
+    summary: Создание новой ревизии
+    description: >
+      Editor создаёт DRAFT на основании существующей
+      ревизии этого же места.
+    security:
+      - SessionCookie: []
+        CsrfToken: []
+    parameters:
+      - $ref: '../openapi.yaml#/components/parameters/IfMatch'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: './schemas.yaml#/CreateRevisionRequest'
+    responses:
+      '201':
+        description: Черновик создан
+        headers:
+          ETag:
+            $ref: '../openapi.yaml#/components/headers/ETag'
+          Location:
+            $ref: '../openapi.yaml#/components/headers/Location'
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/PlaceRevisionDto'
+      '409':
+        $ref: '../openapi.yaml#/components/responses/Problem'
+      '412':
+        $ref: '../openapi.yaml#/components/responses/Problem'
+      '428':
+        $ref: '../openapi.yaml#/components/responses/Problem'
+      default:
+        $ref: '../openapi.yaml#/components/responses/Problem'
+
+PlaceRevision:
+  parameters:
+    - $ref: '../openapi.yaml#/components/parameters/AdminId'
+
+  get:
+    tags: [AdminPlaces]
+    operationId: getPlaceRevision
+    summary: Получение ревизии
+    security:
+      - SessionCookie: []
+    responses:
+      '200':
+        description: Ревизия
+        headers:
+          ETag:
+            $ref: '../openapi.yaml#/components/headers/ETag'
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/PlaceRevisionDto'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Problem'
+      default:
+        $ref: '../openapi.yaml#/components/responses/Problem'
+
+  put:
+    tags: [AdminPlaces]
+    operationId: updatePlaceRevision
+    summary: Обновление черновика
+    description: Разрешено только автору DRAFT с ролью Editor
+    security:
+      - SessionCookie: []
+        CsrfToken: []
+    parameters:
+      - $ref: '../openapi.yaml#/components/parameters/IfMatch'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: './schemas.yaml#/UpdatePlaceRevisionRequest'
+    responses:
+      '200':
+        description: Черновик обновлён
+        headers:
+          ETag:
+            $ref: '../openapi.yaml#/components/headers/ETag'
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/PlaceRevisionDto'
+      '409':
+        $ref: '../openapi.yaml#/components/responses/Problem'
+      '412':
+        $ref: '../openapi.yaml#/components/responses/Problem'
+      '428':
+        $ref: '../openapi.yaml#/components/responses/Problem'
+      default:
+        $ref: '../openapi.yaml#/components/responses/Problem'
+
+PlaceTransition:
+  parameters:
+    - $ref: '../openapi.yaml#/components/parameters/AdminId'
+    - name: action
+      in: path
+      required: true
+      schema:
+        $ref: './schemas.yaml#/ModerationAction'
+
+  post:
+    tags: [Moderation]
+    operationId: transitionPlaceRevision
+    summary: Переход статуса ревизии места
+    description: >
+      submit выполняет автор с ролью Editor.
+      Остальные действия выполняет Moderator
+      с проверкой полномочий и статуса.
+      Для approve, reject, needs-info и publish
+      необходимо непустое основание решения.
+    security:
+      - SessionCookie: []
+        CsrfToken: []
+    parameters:
+      - $ref: '../openapi.yaml#/components/parameters/IfMatch'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: './schemas.yaml#/ModerationRequest'
+    responses:
+      '200':
+        description: Статус изменён
+        headers:
+          ETag:
+            $ref: '../openapi.yaml#/components/headers/ETag'
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/PlaceRevisionDto'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Problem'
+      '409':
+        $ref: '../openapi.yaml#/components/responses/Problem'
+      '412':
+        $ref: '../openapi.yaml#/components/responses/Problem'
+      '428':
+        $ref: '../openapi.yaml#/components/responses/Problem'
+      default:
+        $ref: '../openapi.yaml#/components/responses/Problem'
+
+SuspendPlace:
+  parameters:
+    - $ref: '../openapi.yaml#/components/parameters/AdminId'
+
+  post:
+    tags: [Moderation]
+    operationId: suspendPlace
+    summary: Экстренное скрытие места
+    description: Разрешено Moderator и Admin
+    security:
+      - SessionCookie: []
+        CsrfToken: []
+    parameters:
+      - $ref: '../openapi.yaml#/components/parameters/IfMatch'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: './schemas.yaml#/SuspendRequest'
+    responses:
+      '200':
+        description: Место скрыто
+        headers:
+          ETag:
+            $ref: '../openapi.yaml#/components/headers/ETag'
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/AdminPlaceDto'
+      '409':
+        $ref: '../openapi.yaml#/components/responses/Problem'
+      '412':
+        $ref: '../openapi.yaml#/components/responses/Problem'
+      '428':
+        $ref: '../openapi.yaml#/components/responses/Problem'
+      default:
+        $ref: '../openapi.yaml#/components/responses/Problem'
+
+RestorePlace:
+  parameters:
+    - $ref: '../openapi.yaml#/components/parameters/AdminId'
+
+  post:
+    tags: [Moderation]
+    operationId: restorePlace
+    summary: Восстановление места
+    description: >
+      Moderator публикует новую одобренную ревизию
+      и восстанавливает ACTIVE в одной транзакции.
+    security:
+      - SessionCookie: []
+        CsrfToken: []
+    parameters:
+      - $ref: '../openapi.yaml#/components/parameters/IfMatch'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: './schemas.yaml#/RestoreRequest'
+    responses:
+      '200':
+        description: Место восстановлено
+        headers:
+          ETag:
+            $ref: '../openapi.yaml#/components/headers/ETag'
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/AdminPlaceDto'
+      '409':
+        $ref: '../openapi.yaml#/components/responses/Problem'
+      '412':
+        $ref: '../openapi.yaml#/components/responses/Problem'
+      '428':
+        $ref: '../openapi.yaml#/components/responses/Problem'
+      default:
+        $ref: '../openapi.yaml#/components/responses/Problem'
+
+AdminCollections:
+  get:
+    tags: [AdminCollections]
+    operationId: getAdminCollections
+    summary: Административный список подборок
+    security:
+      - SessionCookie: []
+    parameters:
+      - $ref: '../openapi.yaml#/components/parameters/Page'
+      - $ref: '../openapi.yaml#/components/parameters/PageSize'
+      - name: q
+        in: query
+        schema: {type: string, maxLength: 100}
+      - name: status
+        in: query
+        schema:
+          $ref: './schemas.yaml#/ObjectStatus'
+    responses:
+      '200':
+        description: Список подборок
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/PagedAdminCollections'
+      default:
+        $ref: '../openapi.yaml#/components/responses/Problem'
+
+  post:
+    tags: [AdminCollections]
+    operationId: createCollection
+    summary: Создание подборки и черновика
+    description: Требуется роль Editor
+    security:
+      - SessionCookie: []
+        CsrfToken: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: './schemas.yaml#/CreateCollectionRequest'
+    responses:
+      '201':
+        description: Подборка создана
+        headers:
+          Location:
+            $ref: '../openapi.yaml#/components/headers/Location'
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/AdminCollectionDto'
+      '409':
+        $ref: '../openapi.yaml#/components/responses/Problem'
+      default:
+        $ref: '../openapi.yaml#/components/responses/Problem'
+
+CreateCollectionRevision:
+  parameters:
+    - $ref: '../openapi.yaml#/components/parameters/AdminId'
+
+  post:
+    tags: [AdminCollections]
+    operationId: createCollectionRevision
+    summary: Создание ревизии подборки
+    description: Требуется роль Editor
+    security:
+      - SessionCookie: []
+        CsrfToken: []
+    parameters:
+      - $ref: '../openapi.yaml#/components/parameters/IfMatch'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: './schemas.yaml#/CreateRevisionRequest'
+    responses:
+      '201':
+        description: Черновик создан
+        headers:
+          ETag:
+            $ref: '../openapi.yaml#/components/headers/ETag'
+          Location:
+            $ref: '../openapi.yaml#/components/headers/Location'
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/CollectionRevisionDto'
+      '409':
+        $ref: '../openapi.yaml#/components/responses/Problem'
+      '412':
+        $ref: '../openapi.yaml#/components/responses/Problem'
+      '428':
+        $ref: '../openapi.yaml#/components/responses/Problem'
+      default:
+        $ref: '../openapi.yaml#/components/responses/Problem'
+
+CollectionRevision:
+  parameters:
+    - $ref: '../openapi.yaml#/components/parameters/AdminId'
+
+  get:
+    tags: [AdminCollections]
+    operationId: getCollectionRevision
+    summary: Получение ревизии подборки
+    security:
+      - SessionCookie: []
+    responses:
+      '200':
+        description: Ревизия подборки
+        headers:
+          ETag:
+            $ref: '../openapi.yaml#/components/headers/ETag'
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/CollectionRevisionDto'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Problem'
+      default:
+        $ref: '../openapi.yaml#/components/responses/Problem'
+
+  put:
+    tags: [AdminCollections]
+    operationId: updateCollectionRevision
+    summary: Обновление черновика подборки
+    description: Разрешено автору DRAFT с ролью Editor
+    security:
+      - SessionCookie: []
+        CsrfToken: []
+    parameters:
+      - $ref: '../openapi.yaml#/components/parameters/IfMatch'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: './schemas.yaml#/UpdateCollectionRevisionRequest'
+    responses:
+      '200':
+        description: Черновик обновлён
+        headers:
+          ETag:
+            $ref: '../openapi.yaml#/components/headers/ETag'
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/CollectionRevisionDto'
+      '409':
+        $ref: '../openapi.yaml#/components/responses/Problem'
+      '412':
+        $ref: '../openapi.yaml#/components/responses/Problem'
+      '428':
+        $ref: '../openapi.yaml#/components/responses/Problem'
+      default:
+        $ref: '../openapi.yaml#/components/responses/Problem'
+
+CollectionTransition:
+  parameters:
+    - $ref: '../openapi.yaml#/components/parameters/AdminId'
+    - name: action
+      in: path
+      required: true
+      schema:
+        $ref: './schemas.yaml#/ModerationAction'
+
+  post:
+    tags: [Moderation]
+    operationId: transitionCollectionRevision
+    summary: Переход статуса ревизии подборки
+    description: >
+      Правила переходов аналогичны ревизиям мест.
+      Для approve, reject, needs-info и publish
+      необходимо непустое основание решения.
+    security:
+      - SessionCookie: []
+        CsrfToken: []
+    parameters:
+      - $ref: '../openapi.yaml#/components/parameters/IfMatch'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: './schemas.yaml#/ModerationRequest'
+    responses:
+      '200':
+        description: Статус изменён
+        headers:
+          ETag:
+            $ref: '../openapi.yaml#/components/headers/ETag'
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/CollectionRevisionDto'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Problem'
+      '409':
+        $ref: '../openapi.yaml#/components/responses/Problem'
+      '412':
+        $ref: '../openapi.yaml#/components/responses/Problem'
+      '428':
+        $ref: '../openapi.yaml#/components/responses/Problem'
+      default:
+        $ref: '../openapi.yaml#/components/responses/Problem'
+
+SuspendCollection:
+  parameters:
+    - $ref: '../openapi.yaml#/components/parameters/AdminId'
+
+  post:
+    tags: [Moderation]
+    operationId: suspendCollection
+    summary: Экстренное скрытие подборки
+    description: Разрешено Moderator и Admin
+    security:
+      - SessionCookie: []
+        CsrfToken: []
+    parameters:
+      - $ref: '../openapi.yaml#/components/parameters/IfMatch'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: './schemas.yaml#/SuspendRequest'
+    responses:
+      '200':
+        description: Подборка скрыта
+        headers:
+          ETag:
+            $ref: '../openapi.yaml#/components/headers/ETag'
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/AdminCollectionDto'
+      '409':
+        $ref: '../openapi.yaml#/components/responses/Problem'
+      '412':
+        $ref: '../openapi.yaml#/components/responses/Problem'
+      '428':
+        $ref: '../openapi.yaml#/components/responses/Problem'
+      default:
+        $ref: '../openapi.yaml#/components/responses/Problem'
+
+RestoreCollection:
+  parameters:
+    - $ref: '../openapi.yaml#/components/parameters/AdminId'
+
+  post:
+    tags: [Moderation]
+    operationId: restoreCollection
+    summary: Восстановление подборки
+    description: Требуется новая одобренная ревизия и роль Moderator
+    security:
+      - SessionCookie: []
+        CsrfToken: []
+    parameters:
+      - $ref: '../openapi.yaml#/components/parameters/IfMatch'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: './schemas.yaml#/RestoreRequest'
+    responses:
+      '200':
+        description: Подборка восстановлена
+        headers:
+          ETag:
+            $ref: '../openapi.yaml#/components/headers/ETag'
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/AdminCollectionDto'
+      '409':
+        $ref: '../openapi.yaml#/components/responses/Problem'
+      '412':
+        $ref: '../openapi.yaml#/components/responses/Problem'
+      '428':
+        $ref: '../openapi.yaml#/components/responses/Problem'
+      default:
+        $ref: '../openapi.yaml#/components/responses/Problem'
+
+ModerationQueue:
+  get:
+    tags: [Moderation]
+    operationId: getModerationQueue
+    summary: Очередь модерации
+    description: Требуется роль Moderator
+    security:
+      - SessionCookie: []
+    parameters:
+      - $ref: '../openapi.yaml#/components/parameters/Page'
+      - $ref: '../openapi.yaml#/components/parameters/PageSize'
+      - name: entity_type
+        in: query
+        schema:
+          type: string
+          enum: [place, collection]
+      - name: status
+        in: query
+        schema:
+          $ref: './schemas.yaml#/RevisionStatus'
+    responses:
+      '200':
+        description: Очередь модерации
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/PagedModerationQueue'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Problem'
+      default:
+        $ref: '../openapi.yaml#/components/responses/Problem'
+
+AuditLog:
+  get:
+    tags: [Audit]
+    operationId: getAuditLog
+    summary: Получение журнала аудита
+    description: Доступ для Moderator и Admin
+    security:
+      - SessionCookie: []
+    parameters:
+      - $ref: '../openapi.yaml#/components/parameters/Page'
+      - $ref: '../openapi.yaml#/components/parameters/PageSize'
+      - name: entity_type
+        in: query
+        schema: {type: string, maxLength: 50}
+      - name: entity_id
+        in: query
+        schema:
+          $ref: './schemas.yaml#/Uuid'
+      - name: actor_id
+        in: query
+        schema:
+          $ref: './schemas.yaml#/Uuid'
+      - name: action
+        in: query
+        schema: {type: string, maxLength: 100}
+    responses:
+      '200':
+        description: Записи аудита
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/PagedAuditLog'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Problem'
+      default:
+        $ref: '../openapi.yaml#/components/responses/Problem'

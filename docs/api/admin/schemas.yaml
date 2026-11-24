@@ -1,0 +1,625 @@
+
+Uuid:
+  type: string
+  format: uuid
+
+DateTime:
+  type: string
+  format: date-time
+
+Role:
+  type: string
+  enum: [Editor, Moderator, Admin]
+
+ObjectStatus:
+  type: string
+  enum: [ACTIVE, SUSPENDED, ARCHIVED]
+
+RevisionStatus:
+  type: string
+  enum:
+    - DRAFT
+    - PENDING_REVIEW
+    - UNDER_REVIEW
+    - APPROVED
+    - NEEDS_INFO
+    - REJECTED
+    - PUBLISHED
+    - SUPERSEDED
+
+ModerationAction:
+  type: string
+  enum:
+    - submit
+    - take
+    - approve
+    - reject
+    - needs-info
+    - publish
+
+LoginRequest:
+  type: object
+  additionalProperties: false
+  required: [username, password]
+  properties:
+    username:
+      type: string
+      minLength: 1
+      maxLength: 256
+    password:
+      type: string
+      format: password
+      writeOnly: true
+      minLength: 1
+      maxLength: 256
+
+CurrentUserDto:
+  type: object
+  required: [id, username, roles]
+  properties:
+    id:
+      $ref: '#/Uuid'
+    username:
+      type: string
+    roles:
+      type: array
+      uniqueItems: true
+      items:
+        $ref: '#/Role'
+
+CsrfDto:
+  type: object
+  required: [requestToken]
+  properties:
+    requestToken:
+      type: string
+      minLength: 1
+
+ContentSourceInput:
+  type: object
+  additionalProperties: false
+  required: [sourceUrl, sourceType, checkedAt]
+  properties:
+    sourceUrl:
+      type: string
+      format: uri
+      pattern: '^https://'
+    sourceType:
+      type: string
+      maxLength: 50
+    checkedAt:
+      $ref: '#/DateTime'
+    evidenceNote:
+      type: [string, "null"]
+      maxLength: 2000
+
+ContentSourceDto:
+  allOf:
+    - type: object
+      required: [id, sourceUrl, sourceType, checkedAt, evidenceNote]
+      properties:
+        id:
+          $ref: '#/Uuid'
+        sourceUrl:
+          type: string
+          format: uri
+        sourceType:
+          type: string
+        checkedAt:
+          $ref: '#/DateTime'
+        evidenceNote:
+          type: [string, "null"]
+
+RevisionMediaDto:
+  type: object
+  additionalProperties: false
+  required: [mediaId, sortOrder, altText]
+  properties:
+    mediaId:
+      $ref: '#/Uuid'
+    sortOrder:
+      type: integer
+      minimum: 0
+    altText:
+      type: string
+      maxLength: 300
+
+PlaceDraftInput:
+  type: object
+  additionalProperties: false
+  required: [name]
+  properties:
+    name:
+      type: string
+      minLength: 1
+      maxLength: 150
+    description:
+      type: [string, "null"]
+      maxLength: 2000
+    categoryId:
+      type: [string, "null"]
+      format: uuid
+    address:
+      type: [string, "null"]
+      maxLength: 300
+    priceType:
+      $ref: '../openapi.yaml#/components/schemas/PriceType'
+    priceMinKopecks:
+      type: [integer, "null"]
+      minimum: 0
+      maximum: 9007199254740991
+    priceMaxKopecks:
+      type: [integer, "null"]
+      minimum: 0
+      maximum: 9007199254740991
+    durationMinMinutes:
+      type: [integer, "null"]
+      minimum: 1
+    durationMaxMinutes:
+      type: [integer, "null"]
+      minimum: 1
+    openingHours:
+      type: [string, "null"]
+      maxLength: 500
+    websiteUrl:
+      type: [string, "null"]
+      format: uri
+      pattern: '^https://'
+    mapUrl:
+      type: [string, "null"]
+      format: uri
+      pattern: '^https://'
+    ageLabel:
+      type: [string, "null"]
+      maxLength: 10
+    checkedAt:
+      type: [string, "null"]
+      format: date-time
+    tagIds:
+      type: array
+      uniqueItems: true
+      items:
+        $ref: '#/Uuid'
+    sources:
+      type: array
+      items:
+        $ref: '#/ContentSourceInput'
+    media:
+      type: array
+      items:
+        $ref: '#/RevisionMediaDto'
+
+CreatePlaceRequest:
+  type: object
+  additionalProperties: false
+  required: [cityId, slug, revision]
+  properties:
+    cityId:
+      $ref: '#/Uuid'
+    slug:
+      type: string
+      maxLength: 100
+      pattern: '^[a-z0-9]+(-[a-z0-9]+)*$'
+    revision:
+      $ref: '#/PlaceDraftInput'
+
+UpdatePlaceRevisionRequest:
+  allOf:
+    - $ref: '#/PlaceDraftInput'
+    - type: object
+      required:
+        - name
+        - description
+        - categoryId
+        - address
+        - priceType
+        - priceMinKopecks
+        - priceMaxKopecks
+        - durationMinMinutes
+        - durationMaxMinutes
+        - openingHours
+        - websiteUrl
+        - mapUrl
+        - ageLabel
+        - checkedAt
+        - tagIds
+        - sources
+        - media
+
+CreateRevisionRequest:
+  type: object
+  additionalProperties: false
+  required: [baseRevisionId]
+  properties:
+    baseRevisionId:
+      $ref: '#/Uuid'
+
+AdminPlaceDto:
+  type: object
+  required:
+    - id
+    - cityId
+    - slug
+    - status
+    - publishedRevisionId
+    - latestRevisionId
+    - latestRevisionStatus
+    - createdAt
+    - etag
+  properties:
+    id:
+      $ref: '#/Uuid'
+    cityId:
+      $ref: '#/Uuid'
+    slug:
+      type: string
+    status:
+      $ref: '#/ObjectStatus'
+    publishedRevisionId:
+      type: [string, "null"]
+      format: uuid
+    latestRevisionId:
+      $ref: '#/Uuid'
+    latestRevisionStatus:
+      $ref: '#/RevisionStatus'
+    createdAt:
+      $ref: '#/DateTime'
+    etag:
+      type: string
+
+PlaceRevisionDto:
+  type: object
+  required:
+    - id
+    - placeId
+    - revisionNo
+    - status
+    - authorId
+    - name
+    - description
+    - categoryId
+    - address
+    - priceType
+    - priceMinKopecks
+    - priceMaxKopecks
+    - durationMinMinutes
+    - durationMaxMinutes
+    - openingHours
+    - websiteUrl
+    - mapUrl
+    - ageLabel
+    - checkedAt
+    - reviewDueAt
+    - tagIds
+    - sources
+    - media
+  properties:
+    id:
+      $ref: '#/Uuid'
+    placeId:
+      $ref: '#/Uuid'
+    revisionNo:
+      type: integer
+      minimum: 1
+    status:
+      $ref: '#/RevisionStatus'
+    authorId:
+      $ref: '#/Uuid'
+    name:
+      type: string
+    description:
+      type: [string, "null"]
+    categoryId:
+      type: [string, "null"]
+      format: uuid
+    address:
+      type: [string, "null"]
+    priceType:
+      $ref: '../openapi.yaml#/components/schemas/PriceType'
+    priceMinKopecks:
+      type: [integer, "null"]
+    priceMaxKopecks:
+      type: [integer, "null"]
+    durationMinMinutes:
+      type: [integer, "null"]
+    durationMaxMinutes:
+      type: [integer, "null"]
+    openingHours:
+      type: [string, "null"]
+    websiteUrl:
+      type: [string, "null"]
+    mapUrl:
+      type: [string, "null"]
+    ageLabel:
+      type: [string, "null"]
+    checkedAt:
+      type: [string, "null"]
+      format: date-time
+    reviewDueAt:
+      type: [string, "null"]
+      format: date-time
+    tagIds:
+      type: array
+      items:
+        $ref: '#/Uuid'
+    sources:
+      type: array
+      items:
+        $ref: '#/ContentSourceDto'
+    media:
+      type: array
+      items:
+        $ref: '#/RevisionMediaDto'
+
+ModerationRequest:
+  type: object
+  additionalProperties: false
+  properties:
+    reason:
+      type: [string, "null"]
+      maxLength: 2000
+
+SuspendRequest:
+  type: object
+  additionalProperties: false
+  required: [reason]
+  properties:
+    reason:
+      type: string
+      minLength: 1
+      maxLength: 2000
+
+RestoreRequest:
+  type: object
+  additionalProperties: false
+  required: [revisionId, reason]
+  properties:
+    revisionId:
+      $ref: '#/Uuid'
+    reason:
+      type: string
+      minLength: 1
+      maxLength: 2000
+
+CollectionItemDto:
+  type: object
+  additionalProperties: false
+  required: [placeId, position]
+  properties:
+    placeId:
+      $ref: '#/Uuid'
+    position:
+      type: integer
+      minimum: 0
+
+CollectionDraftInput:
+  type: object
+  additionalProperties: false
+  required: [title]
+  properties:
+    title:
+      type: string
+      minLength: 1
+      maxLength: 150
+    description:
+      type: [string, "null"]
+      maxLength: 2000
+    reviewDueAt:
+      type: [string, "null"]
+      format: date-time
+    items:
+      type: array
+      items:
+        $ref: '#/CollectionItemDto'
+
+CreateCollectionRequest:
+  type: object
+  additionalProperties: false
+  required: [slug, revision]
+  properties:
+    slug:
+      type: string
+      maxLength: 100
+      pattern: '^[a-z0-9]+(-[a-z0-9]+)*$'
+    revision:
+      $ref: '#/CollectionDraftInput'
+
+UpdateCollectionRevisionRequest:
+  allOf:
+    - $ref: '#/CollectionDraftInput'
+    - type: object
+      required: [title, description, reviewDueAt, items]
+
+AdminCollectionDto:
+  type: object
+  required:
+    - id
+    - slug
+    - status
+    - publishedRevisionId
+    - latestRevisionId
+    - latestRevisionStatus
+    - etag
+  properties:
+    id:
+      $ref: '#/Uuid'
+    slug:
+      type: string
+    status:
+      $ref: '#/ObjectStatus'
+    publishedRevisionId:
+      type: [string, "null"]
+      format: uuid
+    latestRevisionId:
+      $ref: '#/Uuid'
+    latestRevisionStatus:
+      $ref: '#/RevisionStatus'
+    etag:
+      type: string
+
+CollectionRevisionDto:
+  type: object
+  required:
+    - id
+    - collectionId
+    - revisionNo
+    - status
+    - authorId
+    - title
+    - description
+    - reviewDueAt
+    - items
+  properties:
+    id:
+      $ref: '#/Uuid'
+    collectionId:
+      $ref: '#/Uuid'
+    revisionNo:
+      type: integer
+      minimum: 1
+    status:
+      $ref: '#/RevisionStatus'
+    authorId:
+      $ref: '#/Uuid'
+    title:
+      type: string
+    description:
+      type: [string, "null"]
+    reviewDueAt:
+      type: [string, "null"]
+      format: date-time
+    items:
+      type: array
+      items:
+        $ref: '#/CollectionItemDto'
+
+ModerationQueueItemDto:
+  type: object
+  required:
+    - entityType
+    - entityId
+    - revisionId
+    - revisionNo
+    - title
+    - status
+    - authorId
+    - submittedAt
+  properties:
+    entityType:
+      type: string
+      enum: [place, collection]
+    entityId:
+      $ref: '#/Uuid'
+    revisionId:
+      $ref: '#/Uuid'
+    revisionNo:
+      type: integer
+    title:
+      type: string
+    status:
+      $ref: '#/RevisionStatus'
+    authorId:
+      $ref: '#/Uuid'
+    submittedAt:
+      $ref: '#/DateTime'
+
+AuditLogDto:
+  type: object
+  required:
+    - id
+    - actorId
+    - action
+    - entityType
+    - entityId
+    - revisionId
+    - beforeState
+    - afterState
+    - reason
+    - timestamp
+    - requestId
+  properties:
+    id:
+      $ref: '#/Uuid'
+    actorId:
+      type: [string, "null"]
+      format: uuid
+    action:
+      type: string
+    entityType:
+      type: string
+    entityId:
+      type: [string, "null"]
+      format: uuid
+    revisionId:
+      type: [string, "null"]
+      format: uuid
+    beforeState:
+      type: [string, "null"]
+    afterState:
+      type: [string, "null"]
+    reason:
+      type: [string, "null"]
+    timestamp:
+      $ref: '#/DateTime'
+    requestId:
+      type: string
+
+PagedResponse:
+  type: object
+  required: [page, pageSize, total]
+  properties:
+    page:
+      type: integer
+      minimum: 1
+      maximum: 1000
+    pageSize:
+      type: integer
+      minimum: 1
+      maximum: 50
+    total:
+      type: integer
+      minimum: 0
+
+PagedAdminPlaces:
+  allOf:
+    - $ref: '#/PagedResponse'
+    - type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/AdminPlaceDto'
+
+PagedAdminCollections:
+  allOf:
+    - $ref: '#/PagedResponse'
+    - type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/AdminCollectionDto'
+
+PagedModerationQueue:
+  allOf:
+    - $ref: '#/PagedResponse'
+    - type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/ModerationQueueItemDto'
+
+PagedAuditLog:
+  allOf:
+    - $ref: '#/PagedResponse'
+    - type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/AuditLogDto'
