@@ -50,15 +50,11 @@ export type { ActorInfo };
 
 /* ============================================================
    Полномочия
-   Editor    — контент: создание, правка, отправка, проверка,
-               публикация, скрытие и возврат. Без очереди и журнала.
-   Moderator — то же плюс очередь модерации.
-   Admin     — всё, включая удаление и журнал.
+   Editor    — создание, правка, отправка черновика.
+   Moderator — всё выше + очередь модерации (take/approve/reject/publish).
+   Admin     — всё выше + удаление и журнал.
    ============================================================ */
 
-/* Запрет самоодобрения из §17. Выключён: один участник должен иметь
-   возможность довести карточку до публикации. Включается вместе с
-   одноимённым флагом mock-сервера. */
 export const ENFORCE_AUTHOR_SEPARATION = false;
 
 export const hasRole = (user: CurrentUserDto | undefined, ...roles: Role[]) =>
@@ -66,25 +62,22 @@ export const hasRole = (user: CurrentUserDto | undefined, ...roles: Role[]) =>
 
 export const can = {
   author: (u?: CurrentUserDto) => hasRole(u, "Editor", "Moderator", "Admin"),
-  review: (u?: CurrentUserDto) => hasRole(u, "Editor", "Moderator", "Admin"),
+  submit: (u?: CurrentUserDto) => hasRole(u, "Editor", "Moderator", "Admin"),
+  moderate: (u?: CurrentUserDto) => hasRole(u, "Moderator", "Admin"),
   queue: (u?: CurrentUserDto) => hasRole(u, "Moderator", "Admin"),
   suspend: (u?: CurrentUserDto) => hasRole(u, "Editor", "Moderator", "Admin"),
   restore: (u?: CurrentUserDto) => hasRole(u, "Editor", "Moderator", "Admin"),
   remove: (u?: CurrentUserDto) => hasRole(u, "Admin"),
   audit: (u?: CurrentUserDto) => hasRole(u, "Admin"),
   reset: (u?: CurrentUserDto) => hasRole(u, "Admin"),
-  /* Свой черновик правит автор; модератор и админ — любой черновик */
   editDraft: (u?: CurrentUserDto, authorId?: string | null) =>
     hasRole(u, "Moderator", "Admin") ||
     (hasRole(u, "Editor") && !!u && !!authorId && u.id === authorId),
 };
 
-/* ============================================================
-   Инвалидация кэша
-   После мутации обновляем списки панели и публичную выдачу.
-   Ревизии сбрасываем целиком: публикация меняет сразу две версии
-   (новая PUBLISHED, прежняя SUPERSEDED), а её id ответ не содержит.
-   ============================================================ */
+/* Инвалидация кэша после мутации.
+   invalidateQueries помечает кэш как stale, но не обновляет его немедленно.
+   Для немедленного обновления используйте setQueryData в onSuccess мутации. */
 export function invalidateAfter(
   qc: QueryClient,
   revisionIds: (string | null | undefined)[] = [],
@@ -100,8 +93,9 @@ export function invalidateAfter(
     ["collection"],
   ];
   lists.forEach((queryKey) => qc.invalidateQueries({ queryKey }));
-  if (revisionIds.filter(Boolean).length)
+  if (revisionIds.filter(Boolean).length) {
     qc.invalidateQueries({ queryKey: ["rev"] });
+  }
 }
 
 /* ============================================================
@@ -153,19 +147,23 @@ export function useAdminEntity(kind: EntityKind, id: string | undefined) {
    Ревизии
    ============================================================ */
 
-/* Один запрос ревизии: пара { data, etag }.
-   Кэш общий для таблицы, панели деталей, журнала и редактора. */
+/* Одна ревизия + её ETag.
+   ВАЖНО: staleTime: 0 гарантирует, что fetchQuery всегда будет 
+   проверять актуальность версии на сервере перед мутацией. */
 export function revisionQuery(kind: EntityKind, id: string | null) {
   return {
     queryKey: ["rev", id ?? "none"],
-    queryFn: ({ signal }: { signal: AbortSignal }) =>
-      kind === "place"
-        ? api.getPlaceRevision(id!, signal)
-        : api.getCollectionRevision(id!, signal),
+    queryFn: async ({ signal }: { signal: AbortSignal }) => {
+      const res =
+        kind === "place"
+          ? await api.getPlaceRevision(id!, signal)
+          : await api.getCollectionRevision(id!, signal)
+      return res // Возвращает { data: AnyRevision, etag: string | null }
+    },
     enabled: !!id,
-    staleTime: 5 * 60_000,
+    staleTime: 0, // Всегда проверяем версию для предотвращения конфликтов
     retry: retryRule,
-  };
+  }
 }
 
 /* AdminPlaceDto не содержит названия и автора — добираем ревизии.
@@ -218,48 +216,73 @@ export function useRevisionTitles(
   return titles;
 }
 
-/* Контроллер одной ревизии.
-   save возвращает { data, etag } — новый ETag обязательно передаётся
-   в следующий переход, иначе связка «сохранить и отправить» даст 412. */
+/* Контроллер одной ревизии с гарантией актуального ETag перед сохранением */
 export function useRevision(kind: EntityKind, id: string) {
-  const qc = useQueryClient();
-  const query = useQuery(revisionQuery(kind, id || null));
-  const rev = query.data?.data as AnyRevision | undefined;
-  const etag = query.data?.etag ?? null;
+  const qc = useQueryClient()
+  const query = useQuery(revisionQuery(kind, id || null))
+  const rev = query.data?.data as AnyRevision | undefined
+  const etag = query.data?.etag ?? null
 
   /* '' | 'stale' (412/428) | 'immutable' (409) | 'access' (403) */
-  const [conflict, setConflict] = useState<
-    "" | "stale" | "immutable" | "access"
-  >("");
+  const [conflict, setConflict] = useState<"" | "stale" | "immutable" | "access">("")
 
   const onError = (error: unknown) => {
-    if (!(error instanceof ApiError)) return;
-    if (error.is(ERR.VERSION, ERR.PRECONDITION)) setConflict("stale");
-    else if (error.is(ERR.TRANSITION)) setConflict("immutable");
-    else if (error.is(ERR.ACCESS)) setConflict("access");
-  };
+    if (!(error instanceof ApiError)) return
+    if (error.is(ERR.VERSION, ERR.PRECONDITION)) setConflict("stale")
+    else if (error.is(ERR.TRANSITION)) setConflict("immutable")
+    else if (error.is(ERR.ACCESS)) setConflict("access")
+  }
 
   const apply = (result: { data: AnyRevision; etag: string | null }) => {
-    qc.setQueryData(["rev", id], result);
-    setConflict("");
-    invalidateAfter(qc, [id]);
-  };
+    qc.setQueryData(["rev", id], result)
+    setConflict("")
+    invalidateAfter(qc, [id])
+  }
+
+  /* Прямой вызов API без кэша React Query — гарантирует свежий ETag */
+  const fetchFreshEtag = async (): Promise<string> => {
+    const res =
+      kind === "place"
+        ? await api.getPlaceRevision(id)
+        : await api.getCollectionRevision(id)
+    
+    if (!res.etag) {
+      throw new Error("Сервер не вернул ETag ревизии")
+    }
+    
+    // Логируем для отладки
+    console.log(`[useRevision] Получен свежий ETag: ${res.etag} для ${id}`)
+    
+    return res.etag
+  }
 
   const save = useMutation({
-    mutationFn: (body: PlaceRevisionInput | CollectionRevisionInput) =>
-      kind === "place"
-        ? api.putPlaceRevision(id, body as PlaceRevisionInput, etag!)
-        : api.putCollectionRevision(id, body as CollectionRevisionInput, etag!),
+    mutationFn: async (body: PlaceRevisionInput | CollectionRevisionInput) => {
+      // ГАРАНТИЯ: делаем прямой запрос к API, минуя кэш React Query
+      const currentEtag = await fetchFreshEtag()
+      
+      console.log(`[useRevision] Отправляем PUT с If-Match: ${currentEtag}`)
+      
+      return kind === "place"
+        ? api.putPlaceRevision(id, body as PlaceRevisionInput, currentEtag)
+        : api.putCollectionRevision(id, body as CollectionRevisionInput, currentEtag)
+    },
     onSuccess: apply,
     onError,
-  });
+  })
 
   const act = useMutation({
-    mutationFn: (v: { action: string; reason?: string; etag?: string }) =>
-      api.transition(REV_PATH[kind], id, v.action, v.etag ?? etag!, v.reason),
+    mutationFn: async (v: { action: string; reason?: string; etag?: string }) => {
+      // Для переходов также гарантируем свежий ETag, если он не передан явно
+      const currentEtag = v.etag ?? await fetchFreshEtag()
+      
+      console.log(`[useRevision] Отправляем ${v.action} с If-Match: ${currentEtag}`)
+      
+      return api.transition(REV_PATH[kind], id, v.action, currentEtag, v.reason)
+    },
     onSuccess: apply,
     onError,
-  });
+  })
 
   return {
     rev,
@@ -270,11 +293,11 @@ export function useRevision(kind: EntityKind, id: string) {
     save,
     act,
     reload: () => {
-      setConflict("");
-      return query.refetch();
+      setConflict("")
+      return query.refetch()
     },
     busy: save.isPending || act.isPending,
-  };
+  }
 }
 
 /* Новая ревизия из базовой: нужен ETag самого объекта (§33) */
@@ -297,91 +320,115 @@ export function useNewRevision(kind: EntityKind) {
    Действия с объектом: оптимистично меняем строку, откат при ошибке
    ============================================================ */
 
+/* ============================================================
+   Действия с объектом: оптимистичное обновление с учётом параметров
+   ============================================================ */
+
 /* Скрытие и восстановление публикации */
 export function useEntityAction(kind: EntityKind) {
-  const qc = useQueryClient();
-  const key = ["admin", ENT_PATH[kind]];
+  const qc = useQueryClient()
+  // Префикс ключа: ['admin', 'places'] или ['admin', 'collections']
+  // Он совпадёт с любыми запросами вида ['admin', 'places', 'page=1...']
+  const queryFilter = { queryKey: ['admin', ENT_PATH[kind]] }
+
   return useMutation({
-    mutationFn: (v: {
-      id: string;
-      action: "suspend" | "restore";
-      etag: string;
-      reason: string;
-      revisionId?: string;
-    }) =>
-      v.action === "suspend"
+    mutationFn: (v: { id: string; action: 'suspend' | 'restore'; etag: string; reason: string; revisionId?: string }) =>
+      v.action === 'suspend'
         ? api.suspend(ENT_PATH[kind], v.id, v.etag, v.reason)
-        : api.restore(ENT_PATH[kind], v.id, v.etag, {
-            revisionId: v.revisionId!,
-            reason: v.reason,
-          }),
-    onMutate: async (v) => {
-      await qc.cancelQueries({ queryKey: key });
-      const prev = qc.getQueriesData({ queryKey: key });
-      qc.setQueriesData<PagedResponse<AdminPlaceDto>>(
-        { queryKey: key },
-        (old) =>
-          old && {
-            ...old,
-            items: old.items.map((row) =>
-              row.id === v.id
-                ? {
-                    ...row,
-                    status: v.action === "suspend" ? "SUSPENDED" : "ACTIVE",
-                  }
-                : row,
-            ),
-          },
-      );
-      return { prev };
+        : api.restore(ENT_PATH[kind], v.id, v.etag, { revisionId: v.revisionId!, reason: v.reason }),
+    
+    onMutate: async v => {
+      // 1. Отменяем текущие фоновые запросы, чтобы они не перезаписали наше обновление
+      await qc.cancelQueries(queryFilter)
+      
+      // 2. Делаем снимок предыдущих данных (возвращает массив кортежей [key, data])
+      const previousData = qc.getQueriesData(queryFilter)
+
+      // 3. Оптимистично обновляем ВСЕ подходящие запросы в кэше
+      qc.setQueriesData(queryFilter, (old: any) => {
+        if (!old || !old.items) return old
+        return {
+          ...old,
+          items: old.items.map((row: AdminPlaceDto) =>
+            row.id === v.id
+              ? { ...row, status: v.action === 'suspend' ? 'SUSPENDED' : 'ACTIVE' }
+              : row
+          ),
+        }
+      })
+
+      return { previousData }
     },
-    onError: (_error, _vars, ctx) => {
-      ctx?.prev.forEach(([k, data]) => qc.setQueryData(k, data));
+    
+    onError: (_error, _vars, context: any) => {
+      // 4. При ошибке откатываем кэш к исходному состоянию
+      if (context?.previousData) {
+        context.previousData.forEach(([key, value]: [any, any]) => {
+          qc.setQueryData(key, value)
+        })
+      }
     },
-    onSuccess: (result, vars) =>
-      invalidateAfter(qc, [result.data.latestRevisionId, vars.revisionId]),
-  });
+    
+    onSuccess: (result, vars) => {
+      // 5. После успеха принудительно инвалидируем и перезапрашиваем активные списки.
+      // Это гарантирует, что UI получит точные данные с сервера (включая новый ETag),
+      // даже если оптимистичное обновление по какой-то причине не сработало.
+      qc.invalidateQueries({ queryKey: ['admin', ENT_PATH[kind]] })
+      qc.refetchQueries({ queryKey: ['admin', ENT_PATH[kind]], type: 'active' })
+      
+      // Также обновляем публичный кэш, чтобы карточка сразу пропала/появилась на сайте
+      qc.invalidateQueries({ queryKey: ['places'] })
+      qc.invalidateQueries({ queryKey: ['place'] })
+    },
+  })
 }
 
 /* Удаление в архив и возврат из архива — только Admin */
 export function useRemoveEntity(kind: EntityKind) {
-  const qc = useQueryClient();
-  const key = ["admin", ENT_PATH[kind]];
+  const qc = useQueryClient()
+  const queryFilter = { queryKey: ['admin', ENT_PATH[kind]] }
+
   return useMutation({
-    mutationFn: (v: {
-      id: string;
-      action: "archive" | "unarchive";
-      etag: string;
-      reason: string;
-    }) =>
-      v.action === "archive"
+    mutationFn: (v: { id: string; action: 'archive' | 'unarchive'; etag: string; reason: string }) =>
+      v.action === 'archive'
         ? api.removeEntity(ENT_PATH[kind], v.id, v.etag, v.reason)
         : api.unarchiveEntity(ENT_PATH[kind], v.id, v.etag, v.reason),
-    onMutate: async (v) => {
-      await qc.cancelQueries({ queryKey: key });
-      const prev = qc.getQueriesData({ queryKey: key });
-      qc.setQueriesData<PagedResponse<AdminPlaceDto>>(
-        { queryKey: key },
-        (old) =>
-          old && {
-            ...old,
-            items: old.items.map((row) =>
-              row.id === v.id
-                ? {
-                    ...row,
-                    status: v.action === "archive" ? "ARCHIVED" : "ACTIVE",
-                  }
-                : row,
-            ),
-          },
-      );
-      return { prev };
+    
+    onMutate: async v => {
+      await qc.cancelQueries(queryFilter)
+      const previousData = qc.getQueriesData(queryFilter)
+
+      qc.setQueriesData(queryFilter, (old: any) => {
+        if (!old || !old.items) return old
+        return {
+          ...old,
+          items: old.items.map((row: AdminPlaceDto) =>
+            row.id === v.id
+              ? { ...row, status: v.action === 'archive' ? 'ARCHIVED' : 'ACTIVE' }
+              : row
+          ),
+        }
+      })
+
+      return { previousData }
     },
-    onError: (_error, _vars, ctx) => {
-      ctx?.prev.forEach(([k, data]) => qc.setQueryData(k, data));
+    
+    onError: (_error, _vars, context: any) => {
+      if (context?.previousData) {
+        context.previousData.forEach(([key, value]: [any, any]) => {
+          qc.setQueryData(key, value)
+        })
+      }
     },
-    onSuccess: (result) => invalidateAfter(qc, [result.data.latestRevisionId]),
-  });
+    
+    onSuccess: (result, vars) => {
+      qc.invalidateQueries({ queryKey: ['admin', ENT_PATH[kind]] })
+      qc.refetchQueries({ queryKey: ['admin', ENT_PATH[kind]], type: 'active' })
+      
+      qc.invalidateQueries({ queryKey: ['places'] })
+      qc.invalidateQueries({ queryKey: ['place'] })
+    },
+  })
 }
 
 /* ============================================================

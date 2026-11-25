@@ -83,6 +83,13 @@ export default function QueueAdmin() {
     },
     onSuccess: (r, v) => {
       invalidateAfter(qc, [v.item.revisionId, r.data.id]);
+      /* После публикации/скрытия/восстановления явно перезагружаем список объектов,
+       чтобы получить актуальный ETag. Без этого при переходе в «Места» в течение
+       staleTime (15 сек) используется старый ETag, и следующее действие (suspend)
+       возвращает 412. */
+      qc.refetchQueries({ queryKey: ["admin", "places"] });
+      qc.refetchQueries({ queryKey: ["admin", "collections"] });
+
       const msg: Record<string, string> = {
         take: "Взято в работу",
         approve: "Одобрено",

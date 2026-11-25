@@ -760,33 +760,26 @@ function build(bundle: FixtureBundle): Db {
 }
 
 const KEY = "cityvibe.mock.db.v8";
-let memory: Db | null = null;
 
+/* Убрано кэширование в memory — каждая вкладка браузера имеет свой memory,
+   поэтому изменения одной вкладки не видны другой. Всегда читаем из localStorage. */
 export async function loadDb(): Promise<Db> {
-  if (memory) return memory;
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(KEY)
     if (raw) {
-      const db = JSON.parse(raw) as Db;
-      if (
-        db.meta.version === SEED_VERSION &&
-        Date.now() - db.meta.seededAt < 20 * 86400_000
-      ) {
-        memory = db;
-        return db;
+      const db = JSON.parse(raw) as Db
+      if (db.meta.version === SEED_VERSION && Date.now() - db.meta.seededAt < 20 * 86400_000) {
+        return db
       }
     }
-  } catch {
-    /* повреждённое хранилище — пересобираем */
-  }
-  memory = build(await loadFixtures());
-  saveDb(memory);
-  return memory;
+  } catch { /* повреждённое хранилище — пересобираем */ }
+  const db = build(await loadFixtures())
+  saveDb(db)
+  return db
 }
 
 export class QuotaError extends Error {}
 export function saveDb(db: Db) {
-  memory = db;
   try {
     localStorage.setItem(KEY, JSON.stringify(db));
   } catch {
@@ -795,7 +788,6 @@ export function saveDb(db: Db) {
 }
 
 export async function resetDb(): Promise<Db> {
-  memory = null;
   try {
     localStorage.removeItem(KEY);
   } catch {

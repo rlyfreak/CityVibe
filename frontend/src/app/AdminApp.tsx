@@ -1,4 +1,8 @@
-/* Админка: guard по cookie-сессии, каркас, маршруты. Права проверяет сервер. */
+/* ============================================================
+   Админка: guard по сессии, каркас с боковой навигацией, маршруты.
+   Сервер остаётся единственным источником авторизации — UI лишь
+   прячет недоступное.
+   ============================================================ */
 import { useState } from "react";
 import {
   Routes,
@@ -28,6 +32,7 @@ import {
 import AuditAdmin from "../pages/admin/RecordsAdmin";
 import "../admin.css";
 
+/* Guard: пока проверяем сессию — loader, без сессии — на вход с возвратом */
 function Guard() {
   const loc = useLocation();
   const { data: me, isPending, error } = useMe();
@@ -54,10 +59,11 @@ function AdminLayout() {
   const toast = useToast();
   const [resetOpen, setResetOpen] = useState(false);
   const [resetting, setResetting] = useState(false);
-  /* Очередь доступна только Moderator (§33) — иначе не запрашиваем */
+
+  /* Очередь доступна только Moderator и Admin */
   const queueParams = new URLSearchParams({ page_size: "50" });
   const { data: queue } = useQueue(
-    can.review(me) ? queueParams : new URLSearchParams({ page_size: "1" }),
+    can.queue(me) ? queueParams : new URLSearchParams({ page_size: "1" }),
   );
 
   const logout = async () => {
@@ -90,12 +96,7 @@ function AdminLayout() {
 
   const items = [
     { to: "/admin/places", label: "Места", icon: "grid", show: true },
-    {
-      to: "/admin/collections",
-      label: "Подборки",
-      icon: "layers",
-      show: true,
-    },
+    { to: "/admin/collections", label: "Подборки", icon: "layers", show: true },
     {
       to: "/admin/queue",
       label: "Очередь",
@@ -132,7 +133,7 @@ function AdminLayout() {
         <div className="adm-side-foot">
           <div className="adm-user">
             <span className="adm-avatar">
-              {me?.username.slice(5, 6).toUpperCase()}
+              {me?.username.slice(0, 1).toUpperCase()}
             </span>
             <div>
               <b>{me?.username}</b>
@@ -154,6 +155,7 @@ function AdminLayout() {
           </button>
         </div>
       </aside>
+
       <main className="adm-main">
         <div className="adm-top">
           <span className="crumb">Панель команды</span>
@@ -173,6 +175,7 @@ function AdminLayout() {
           <Outlet />
         </div>
       </main>
+
       <Modal
         open={resetOpen}
         title="Сбросить каталог?"

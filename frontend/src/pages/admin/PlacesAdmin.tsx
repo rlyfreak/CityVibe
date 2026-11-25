@@ -539,7 +539,7 @@ export default function PlacesAdmin() {
                     <Icon name="edit" size={15} /> Открыть
                   </Link>
                 )}
-                {can.author(me) &&
+                {can.moderate(me) &&
                   row.latestRevisionId &&
                   row.latestRevisionStatus !== "DRAFT" &&
                   row.status !== "ARCHIVED" && (

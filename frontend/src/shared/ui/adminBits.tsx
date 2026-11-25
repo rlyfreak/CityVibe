@@ -290,16 +290,18 @@ export function ConflictBanner({
   );
 }
 
-/* Решения доступны обеим ролям. Запрет самоодобрения — только если включён флаг. */
+/* Решения: доступные действия строго по §17/§19 */
 export function availableActions(status: RevisionStatus | null, user: CurrentUserDto | undefined, isAuthor: boolean): string[] {
   if (!status || !user) return []
   const blocked = ENFORCE_AUTHOR_SEPARATION && isAuthor
-  if (can.review(user) && !blocked) {
+  /* take/approve/reject/publish — только Moderator и Admin */
+  if (can.moderate(user) && !blocked) {
     if (status === 'PENDING_REVIEW') return ['take']
     if (status === 'UNDER_REVIEW') return ['approve', 'needs-info', 'reject']
     if (status === 'APPROVED') return ['publish']
   }
-  if (can.author(user) && status === 'DRAFT' && can.editDraft(user, isAuthor ? user.id : null)) return ['submit']
+  /* submit — Editor, Moderator, Admin (автор черновика) */
+  if (can.submit(user) && status === 'DRAFT' && can.editDraft(user, isAuthor ? user.id : null)) return ['submit']
   return []
 }
 const ACT_META: Record<

@@ -1,4 +1,4 @@
-/* Карточка места: медиа из API либо собственный плейсхолдер (§8/§23). */
+/* Карточка места в списках: каталог, подборки, «ещё в категории» */
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import type { PlaceListItemDto } from "../api/types";
@@ -8,14 +8,28 @@ import { PlaceArt } from "./PlaceArt";
 import { CategoryBadge } from "./bits";
 import { Icon } from "./icons";
 
-export function PlaceCard({ place }: { place: PlaceListItemDto }) {
+export function PlaceCard({
+  place,
+  budgetMax,
+}: {
+  place: PlaceListItemDto;
+  budgetMax?: number | null;
+}) {
   const { data: cats } = useCategories();
   const catName =
     cats?.find((c) => c.slug === place.category)?.name ?? place.category;
   const [imgFailed, setImgFailed] = useState(false);
   const media = place.media[0];
-  const unknownPrice =
-    place.priceType === "UNKNOWN" || place.priceType === "FROM";
+
+  /* Проверяем, превышает ли верхняя граница цены заданный пользователем бюджет */
+  const budgetKop = budgetMax != null ? budgetMax * 100 : null;
+  const showsBudgetWarning =
+    budgetKop != null &&
+    ((place.priceType === "RANGE" &&
+      place.priceMaxKopecks != null &&
+      place.priceMaxKopecks > budgetKop) ||
+      place.priceType === "FROM");
+
   return (
     <Link to={`/places/${place.slug}`} className="card card-hover place-card">
       <div className="art">
@@ -46,16 +60,39 @@ export function PlaceCard({ place }: { place: PlaceListItemDto }) {
             {fmtDuration(place.durationMinMinutes, place.durationMaxMinutes)}
           </span>
         </div>
-        {unknownPrice && (
+
+        {/* Предупреждение о возможном превышении бюджета */}
+        {showsBudgetWarning && (
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 4,
+              color: "var(--warning)",
+              marginTop: 4,
+              fontWeight: 600,
+              fontSize: 11,
+            }}
+          >
+            <Icon
+              name="alert"
+              size={12}
+              style={{ marginRight: 4, verticalAlign: "middle" }}
+            />
+            Возможно, потребуется больше ₽
+          </div>
+        )}
+
+        {/* Стандартная маркировка для UNKNOWN */}
+        {place.priceType === "UNKNOWN" && (
           <div
             className="small"
             style={{ color: "var(--muted)", marginTop: 2 }}
           >
-            {place.priceType === "FROM"
-              ? "верхняя граница цены неизвестна"
-              : "цену уточняйте у заведения"}
+            Цену уточняйте у заведения
           </div>
         )}
+
         <div className="place-addr">
           {place.address} · проверено {fmtDate(place.checkedAt)}
         </div>

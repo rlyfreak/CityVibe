@@ -371,7 +371,7 @@ export default function CatalogPage() {
             <>
               <div className="results-list">
                 {data?.items.map((p) => (
-                  <PlaceCard key={p.id} place={p} />
+                  <PlaceCard key={p.id} place={p} budgetMax={f.budgetMax} />
                 ))}
               </div>
               {data && (

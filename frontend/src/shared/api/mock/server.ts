@@ -1269,8 +1269,13 @@ export async function handleMock(req: MockReq): Promise<MockRes> {
         if (!rev) fail(404, ERR.NOT_FOUND, "Объект недоступен");
         checkIfMatch(req, rev.version);
         if (rev.status !== rule.from) fail(409);
+
+        /* submit — автор или staff lead (Moderator/Admin) */
         if (rule.self && rev.authorId !== user.id && !isStaffLead(user))
           fail(403);
+
+        /* take/approve/reject/publish — только Moderator и Admin */
+        if (!rule.self && !isStaffLead(user)) fail(403);
         if (!rule.self && ENFORCE_AUTHOR_SEPARATION && rev.authorId === user.id)
           fail(403);
 
@@ -1400,3 +1405,4 @@ export async function handleMock(req: MockReq): Promise<MockRes> {
     throw error;
   }
 }
+
