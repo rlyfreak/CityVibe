@@ -1,0 +1,7 @@
+{
+  "type": "about:blank",
+  "title": "Precondition required",
+  "status": 428,
+  "code": "PRECONDITION_REQUIRED",
+  "traceId": "demo-trace-428"
+}

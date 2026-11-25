@@ -1,0 +1,23 @@
+[
+  {
+    "id": "30000000-0000-4000-8000-000000000001",
+    "username": "demo-editor",
+    "roles": [
+      "Editor"
+    ]
+  },
+  {
+    "id": "30000000-0000-4000-8000-000000000002",
+    "username": "demo-admin",
+    "roles": [
+      "Admin"
+    ]
+  },
+  {
+    "id": "30000000-0000-4000-8000-000000000003",
+    "username": "demo-moderator",
+    "roles": [
+      "Moderator"
+    ]
+  }
+]

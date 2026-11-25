@@ -1,0 +1,58 @@
+{
+  "schema": "cityvibe-fixtures-v1",
+  "contract": "docs/api/contract-v1.md",
+  "note": "Публичная часть — от backend. Административные наборы добавлены frontend по контракту §16–29 и требуют подтверждения.",
+  "files": [
+    "config",
+    "categories",
+    "tags",
+    "places",
+    "place-details",
+    "collections",
+    "collection-details",
+    "problem",
+    "users",
+    "admin-places",
+    "place-revisions",
+    "admin-collections",
+    "collection-revisions",
+    "moderation-queue",
+    "audit",
+    "problem-401",
+    "problem-403",
+    "problem-409",
+    "problem-412",
+    "problem-428",
+    "manifest"
+  ],
+  "problemResponses": {
+    "problem": {
+      "httpStatus": 400,
+      "contentType": "application/problem+json"
+    },
+    "problem-401": {
+      "httpStatus": 401,
+      "contentType": "application/problem+json"
+    },
+    "problem-403": {
+      "httpStatus": 403,
+      "contentType": "application/problem+json"
+    },
+    "problem-409": {
+      "httpStatus": 409,
+      "contentType": "application/problem+json"
+    },
+    "problem-412": {
+      "httpStatus": 412,
+      "contentType": "application/problem+json"
+    },
+    "problem-428": {
+      "httpStatus": 428,
+      "contentType": "application/problem+json"
+    }
+  },
+  "frontendMockHandlers": {
+    "owner": "frontend",
+    "requirement": "Return ETag on revision GET, PUT and status transitions; use object ETag for suspend/restore. Require If-Match on writes, return 428 when absent and 412 when stale."
+  }
+}

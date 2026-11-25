@@ -1,0 +1,7 @@
+{
+  "type": "about:blank",
+  "title": "Invalid state transition",
+  "status": 409,
+  "code": "INVALID_TRANSITION",
+  "traceId": "demo-trace-409"
+}

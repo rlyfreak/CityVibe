@@ -1,0 +1,7 @@
+{
+  "type": "about:blank",
+  "title": "Version conflict",
+  "status": 412,
+  "code": "VERSION_CONFLICT",
+  "traceId": "demo-trace-412"
+}

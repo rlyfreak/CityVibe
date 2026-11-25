@@ -1,0 +1,117 @@
+{
+  "page": 1,
+  "pageSize": 20,
+  "total": 10,
+  "items": [
+    {
+      "id": "20000000-0000-4000-8000-000000000001",
+      "cityId": "10000000-0000-0000-0000-000000000001",
+      "slug": "demo-gallery",
+      "status": "ACTIVE",
+      "publishedRevisionId": "40000000-0000-4000-8000-000000000001",
+      "latestRevisionId": "40000000-0000-4000-8000-000000000001",
+      "latestRevisionStatus": "PUBLISHED",
+      "createdAt": "2026-11-20T09:00:00Z",
+      "etag": "\"2\""
+    },
+    {
+      "id": "20000000-0000-4000-8000-000000000002",
+      "cityId": "10000000-0000-0000-0000-000000000001",
+      "slug": "demo-cafe",
+      "status": "ACTIVE",
+      "publishedRevisionId": "40000000-0000-4000-8000-000000000002",
+      "latestRevisionId": "40000000-0000-4000-8000-000000000002",
+      "latestRevisionStatus": "PUBLISHED",
+      "createdAt": "2026-11-20T09:05:00Z",
+      "etag": "\"2\""
+    },
+    {
+      "id": "20000000-0000-4000-8000-000000000003",
+      "cityId": "10000000-0000-0000-0000-000000000001",
+      "slug": "demo-museum",
+      "status": "ACTIVE",
+      "publishedRevisionId": "40000000-0000-4000-8000-000000000003",
+      "latestRevisionId": "40000000-0000-4000-8000-000000000003",
+      "latestRevisionStatus": "PUBLISHED",
+      "createdAt": "2026-11-20T09:10:00Z",
+      "etag": "\"2\""
+    },
+    {
+      "id": "20000000-0000-4000-8000-000000000004",
+      "cityId": "10000000-0000-0000-0000-000000000001",
+      "slug": "demo-park",
+      "status": "ACTIVE",
+      "publishedRevisionId": "40000000-0000-4000-8000-000000000004",
+      "latestRevisionId": "40000000-0000-4000-8000-000000000004",
+      "latestRevisionStatus": "PUBLISHED",
+      "createdAt": "2026-11-20T09:15:00Z",
+      "etag": "\"2\""
+    },
+    {
+      "id": "20000000-0000-4000-8000-000000000005",
+      "cityId": "10000000-0000-0000-0000-000000000001",
+      "slug": "demo-studio",
+      "status": "ACTIVE",
+      "publishedRevisionId": "40000000-0000-4000-8000-000000000005",
+      "latestRevisionId": "40000000-0000-4000-8000-000000000005",
+      "latestRevisionStatus": "PUBLISHED",
+      "createdAt": "2026-11-20T09:20:00Z",
+      "etag": "\"2\""
+    },
+    {
+      "id": "20000000-0000-4000-8000-000000000006",
+      "cityId": "10000000-0000-0000-0000-000000000001",
+      "slug": "demo-draft",
+      "status": "ACTIVE",
+      "publishedRevisionId": null,
+      "latestRevisionId": "40000000-0000-4000-8000-000000000006",
+      "latestRevisionStatus": "DRAFT",
+      "createdAt": "2026-11-25T08:00:00Z",
+      "etag": "\"1\""
+    },
+    {
+      "id": "20000000-0000-4000-8000-000000000007",
+      "cityId": "10000000-0000-0000-0000-000000000001",
+      "slug": "demo-review",
+      "status": "ACTIVE",
+      "publishedRevisionId": null,
+      "latestRevisionId": "40000000-0000-4000-8000-000000000007",
+      "latestRevisionStatus": "PENDING_REVIEW",
+      "createdAt": "2026-11-25T08:30:00Z",
+      "etag": "\"1\""
+    },
+    {
+      "id": "20000000-0000-4000-8000-000000000008",
+      "cityId": "10000000-0000-0000-0000-000000000001",
+      "slug": "demo-hidden",
+      "status": "SUSPENDED",
+      "publishedRevisionId": "40000000-0000-4000-8000-000000000008",
+      "latestRevisionId": "40000000-0000-4000-8000-000000000108",
+      "latestRevisionStatus": "APPROVED",
+      "createdAt": "2026-11-18T09:00:00Z",
+      "etag": "\"3\""
+    },
+    {
+      "id": "20000000-0000-4000-8000-000000000009",
+      "cityId": "10000000-0000-0000-0000-000000000001",
+      "slug": "demo-expired",
+      "status": "ACTIVE",
+      "publishedRevisionId": "40000000-0000-4000-8000-000000000009",
+      "latestRevisionId": "40000000-0000-4000-8000-000000000009",
+      "latestRevisionStatus": "PUBLISHED",
+      "createdAt": "2026-10-01T09:00:00Z",
+      "etag": "\"2\""
+    },
+    {
+      "id": "20000000-0000-4000-8000-000000000010",
+      "cityId": "10000000-0000-0000-0000-000000000001",
+      "slug": "demo-needs-info",
+      "status": "ACTIVE",
+      "publishedRevisionId": null,
+      "latestRevisionId": "40000000-0000-4000-8000-000000000010",
+      "latestRevisionStatus": "NEEDS_INFO",
+      "createdAt": "2026-11-23T09:00:00Z",
+      "etag": "\"1\""
+    }
+  ]
+}
