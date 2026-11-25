@@ -443,6 +443,7 @@ coverage/
 # Logs
 *.log
 logs/
+.aislop/history.jsonl
 
 # Local SDK workaround
 start-dev.ps1

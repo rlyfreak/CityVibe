@@ -1,8 +1,6 @@
 using System.Net;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
-using Xunit;
 
 
 namespace CityVibe.Tests.Integration;
@@ -20,7 +18,7 @@ public class ReadinessTests
         string.IsNullOrWhiteSpace(connectionString),
         "Configure the database connection before running this test.");
 
-        using var factory = CreateFactory(connectionString!);
+        using var factory = CreateFactory(connectionString);
         using var client = factory.CreateClient();
 
         var response = await client.GetAsync("/api/ready");
