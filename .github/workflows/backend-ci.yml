@@ -43,10 +43,12 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
 
       - name: Setup .NET SDK
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
           global-json-file: global.json
 
@@ -80,3 +82,97 @@ jobs:
 
       - name: Restore local tools
         run: dotnet tool restore
+
+  backend-quality:
+    name: Backend quality (advisory)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    continue-on-error: true
+
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+      AISLOP_NO_TELEMETRY: '1'
+      AISLOP_NO_HISTORY: '1'
+
+    steps:
+      - name: Checkout repository
+        id: checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        id: node
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24.11.1'
+
+      - name: Setup .NET SDK
+        id: dotnet
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          global-json-file: global.json
+
+      - name: Restore NuGet dependencies
+        id: restore
+        run: dotnet restore backend/CityVibe.sln --locked-mode
+
+      - name: Install pinned quality tools
+        id: install
+        run: |
+          npm install --global --no-audit --no-fund aislop@0.23.0
+          dotnet tool install --tool-path "$RUNNER_TEMP/quality-tools" JetBrains.ReSharper.GlobalTools --version 2026.3.0.2
+          dotnet tool install --tool-path "$RUNNER_TEMP/quality-tools" roslynator.dotnet.cli --version 1.0.1
+          echo "$RUNNER_TEMP/quality-tools" >> "$GITHUB_PATH"
+
+      - name: Verify quality tools
+        id: verify
+        run: |
+          test "$(aislop -V)" = '0.23.0'
+          test "$(roslynator --version)" = '1.0.1.0'
+          dotnet tool list --tool-path "$RUNNER_TEMP/quality-tools" | awk '$1 == "jetbrains.resharper.globaltools" && $2 == "2026.3.0.2" { found = 1 } END { exit !found }'
+          command -v jb
+          command -v roslynator
+
+      - name: Analyze backend quality
+        id: analysis
+        timeout-minutes: 8
+        run: |
+          result=0
+          aislop ci > "$RUNNER_TEMP/aislop-ci.json" || result=$?
+          cat "$RUNNER_TEMP/aislop-ci.json"
+          exit "$result"
+
+      - name: Report advisory quality result
+        if: always()
+        env:
+          CHECKOUT_RESULT: ${{ steps.checkout.outcome }}
+          NODE_RESULT: ${{ steps.node.outcome }}
+          DOTNET_RESULT: ${{ steps.dotnet.outcome }}
+          RESTORE_RESULT: ${{ steps.restore.outcome }}
+          INSTALL_RESULT: ${{ steps.install.outcome }}
+          VERIFY_RESULT: ${{ steps.verify.outcome }}
+          ANALYSIS_RESULT: ${{ steps.analysis.outcome }}
+        run: |
+          {
+            echo '### Backend quality (advisory)'
+            echo '| Step | Outcome |'
+            echo '| --- | --- |'
+            echo "| Checkout | $CHECKOUT_RESULT |"
+            echo "| Node.js setup | $NODE_RESULT |"
+            echo "| .NET setup | $DOTNET_RESULT |"
+            echo "| NuGet restore | $RESTORE_RESULT |"
+            echo "| Tool installation | $INSTALL_RESULT |"
+            echo "| Tool verification | $VERIFY_RESULT |"
+            echo "| aislop ci | $ANALYSIS_RESULT |"
+            if [ -s "$RUNNER_TEMP/aislop-ci.json" ] && jq -e . "$RUNNER_TEMP/aislop-ci.json" > /dev/null; then
+              echo "Score: $(jq -r '.score // "unavailable"' "$RUNNER_TEMP/aislop-ci.json")"
+              echo "Errors: $(jq -r '.summary.errors // "unavailable"' "$RUNNER_TEMP/aislop-ci.json")"
+              echo "Warnings: $(jq -r '.summary.warnings // "unavailable"' "$RUNNER_TEMP/aislop-ci.json")"
+              echo "Skipped engines: $(jq -r '[(.engines // {}) | to_entries[] | select(.value.skipped == true) | .key] | if length == 0 then "none" else join(", ") end' "$RUNNER_TEMP/aislop-ci.json")"
+            else
+              echo 'aislop did not produce valid JSON. Check the failed or skipped steps above.'
+            fi
+            echo 'This job is advisory. Review failures and skipped analysis in the step logs.'
+          } >> "$GITHUB_STEP_SUMMARY"

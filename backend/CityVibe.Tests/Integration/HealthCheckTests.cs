@@ -1,7 +1,6 @@
 
 using System.Net;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Xunit;
 
 namespace CityVibe.Tests.Integration;
 
