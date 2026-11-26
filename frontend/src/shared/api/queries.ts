@@ -7,7 +7,7 @@ import { filtersToParams, type CatalogFilters } from "../lib";
 /* Повтор только безопасных GET при временных сбоях (§14) */
 export const retryRule = (count: number, err: unknown) => {
   if (err instanceof ApiError)
-    return err.is(ERR.INTERNAL, ERR.UNAVAILABLE, ERR.RATE) && count < 2;
+    return err.is(ERR.INTERNAL, ERR.UNAVAILABLE) && count < 2;
   return count < 2;
 };
 export const qk = {
