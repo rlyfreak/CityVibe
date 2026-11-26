@@ -35,7 +35,10 @@ builder.Services
     .AddHealthChecks()
     .AddDbContextCheck<AppDbContext>(
         name: "postgresql",
-        tags: ["ready"]);
+        tags: ["ready"],
+        customTestQuery: async (db, cancellationToken) =>
+            await db.Database.CanConnectAsync(cancellationToken) &&
+            !(await db.Database.GetPendingMigrationsAsync(cancellationToken)).Any());
 
 var app = builder.Build();
 
