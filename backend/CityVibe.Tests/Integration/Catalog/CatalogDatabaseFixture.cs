@@ -20,6 +20,7 @@ public sealed class CatalogDatabaseFixture : IAsyncLifetime
     private readonly SelectCounter _selectCounter = new();
     private readonly IReadOnlyDictionary<string, string?>? _rateLimitConfiguration;
     private readonly TimeProvider _clock = new FixedTimeProvider();
+    private readonly bool _prepareCatalog = true;
     private string? _adminConnectionString;
     private string? _testConnectionString;
     private bool _databaseCreated;
@@ -28,6 +29,11 @@ public sealed class CatalogDatabaseFixture : IAsyncLifetime
 
     public CatalogDatabaseFixture()
     {
+    }
+
+    internal CatalogDatabaseFixture(bool prepareCatalog)
+    {
+        _prepareCatalog = prepareCatalog;
     }
 
     internal CatalogDatabaseFixture(IReadOnlyDictionary<string, string?> rateLimitConfiguration, TimeProvider clock)
@@ -69,16 +75,10 @@ public sealed class CatalogDatabaseFixture : IAsyncLifetime
             _databaseCreated = true;
             _factory = new CatalogApplication(_testConnectionString, _selectCounter, _rateLimitConfiguration, _clock);
 
-            await using var scope = _factory.Services.CreateAsyncScope();
-            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-
-            await db.Database.OpenConnectionAsync();
-            await VerifyDatabaseAsync(db.Database.GetDbConnection());
-            await db.Database.MigrateAsync();
-
-            await using var transaction = await db.Database.BeginTransactionAsync();
-            await db.Database.ExecuteSqlRawAsync(SeedSql);
-            await transaction.CommitAsync();
+            if (_prepareCatalog)
+            {
+                await ApplyMigrationsAsync(seedCatalog: true);
+            }
 
             _client = _factory.CreateClient();
         }
@@ -94,6 +94,25 @@ public sealed class CatalogDatabaseFixture : IAsyncLifetime
             }
 
             throw;
+        }
+    }
+
+    internal async Task ApplyMigrationsAsync(string? targetMigration = null, bool seedCatalog = false)
+    {
+        var factory = _factory ?? throw new InvalidOperationException(
+            "Test application is not initialized.");
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+        await db.Database.OpenConnectionAsync();
+        await VerifyDatabaseAsync(db.Database.GetDbConnection());
+        await db.Database.MigrateAsync(targetMigration);
+
+        if (seedCatalog)
+        {
+            await using var transaction = await db.Database.BeginTransactionAsync();
+            await db.Database.ExecuteSqlRawAsync(SeedSql);
+            await transaction.CommitAsync();
         }
     }
 

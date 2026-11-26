@@ -5,7 +5,7 @@
 Существующая задача `Build and test backend` обязательна для workflow.
 Она восстанавливает NuGet-зависимости в locked mode с проверкой уязвимостей,
 собирает решение в Release, запускает все xUnit-тесты через `dotnet test`,
-проверяет Docker Compose и восстанавливает локальный `dotnet-ef`.
+проверяет Docker Compose и восстанавливает локальный `dotnet-ef`. После штатного прогона тестов smoke запускает собранный API на чистой PostgreSQL CI, проверяет readiness 503, применяет миграции через `dotnet-ef` и проверяет readiness, конфигурацию и пустой каталог (200).
 PostgreSQL работает как сервис задачи. Тесты ArchUnitNET выполняются внутри
 общего `dotnet test` без фильтра по категориям. Пока в `Common` и `Features`
 нет production-типов, четыре архитектурных теста показывают `SKIP`.
