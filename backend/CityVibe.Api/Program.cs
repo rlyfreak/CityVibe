@@ -1,6 +1,7 @@
 
 using CityVibe.Api.Common.Errors;
 using CityVibe.Api.Common.Http;
+using CityVibe.Api.Features.Catalog;
 using CityVibe.Api.Features.Identity;
 using CityVibe.Api.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
@@ -46,6 +47,7 @@ builder.Services
             !(await db.Database.GetPendingMigrationsAsync(cancellationToken)).Any());
 
 builder.Services.AddCityVibeIdentity(builder.Environment);
+builder.Services.AddAdminCatalog();
 var app = builder.Build();
 if (provisionStaff)
 {

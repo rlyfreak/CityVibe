@@ -12,7 +12,7 @@ internal static class PublicPlaceQuery
         AppDbContext db,
         DateTimeOffset now)
     {
-        var cutoff = now.AddDays(-30);
+        var cutoff = now.AddDays(-CatalogFreshness.Days);
         var sources = PublicSourceQuery.Create(db, now);
 
         return

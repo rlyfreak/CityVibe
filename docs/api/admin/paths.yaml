@@ -126,7 +126,10 @@ AdminPlaces:
         description: Место и черновик созданы
         headers:
           Location:
-            $ref: '../openapi.yaml#/components/headers/Location'
+            description: URI первой ревизии, доступный через GET /admin/place-revisions/{id}
+            schema:
+              type: string
+              format: uri-reference
         content:
           application/json:
             schema:
