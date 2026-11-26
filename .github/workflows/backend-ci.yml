@@ -83,6 +83,39 @@ jobs:
       - name: Restore local tools
         run: dotnet tool restore
 
+      - name: Smoke test clean database startup
+        timeout-minutes: 3
+        run: |
+          set -euo pipefail
+          api_url='http://127.0.0.1:5100'
+          log="$RUNNER_TEMP/cityvibe-clean-start.log"
+          (cd backend/CityVibe.Api && exec dotnet bin/Release/net10.0/CityVibe.Api.dll --urls "$api_url") > "$log" 2>&1 &
+          api_pid=$!
+          cleanup() {
+            status=$?
+            kill "$api_pid" 2>/dev/null || true
+            wait "$api_pid" 2>/dev/null || true
+            if [ "$status" -ne 0 ]; then
+              cat "$log"
+            fi
+          }
+          trap cleanup EXIT
+
+          for attempt in $(seq 1 30); do
+            if curl --silent --fail --max-time 2 "$api_url/api/health" > /dev/null; then
+              break
+            fi
+            kill -0 "$api_pid"
+            sleep 1
+          done
+
+          curl --fail --silent --show-error "$api_url/api/health"
+          test "$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' "$api_url/api/ready")" = '503'
+          dotnet tool run dotnet-ef database update --project backend/CityVibe.Api --configuration Release --no-build
+          curl --fail --silent --show-error "$api_url/api/ready"
+          curl --fail --silent --show-error "$api_url/api/v1/config" | jq -e '.city.slug == "belgorod"'
+          curl --fail --silent --show-error "$api_url/api/v1/places" | jq -e '.total == 0 and .items == []'
+
   backend-quality:
     name: Backend quality (advisory)
     runs-on: ubuntu-latest

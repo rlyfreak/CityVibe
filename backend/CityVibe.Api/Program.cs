@@ -1,12 +1,25 @@
 
+using CityVibe.Api.Common.Errors;
+using CityVibe.Api.Common.Http;
 using CityVibe.Api.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddControllers();
+builder.Services.AddControllers()
+    .ConfigureApiBehaviorOptions(options =>
+    {
+        options.InvalidModelStateResponseFactory =
+            ApiProblems.Validation;
+
+        options.SuppressMapClientErrors = true;
+    });
+
 builder.Services.AddOpenApi();
+
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddPublicApiRateLimiting(builder.Configuration);
 
 builder.Services.AddDbContext<AppDbContext>(options =>
 {
@@ -22,9 +35,56 @@ builder.Services
     .AddHealthChecks()
     .AddDbContextCheck<AppDbContext>(
         name: "postgresql",
-        tags: ["ready"]);
+        tags: ["ready"],
+        customTestQuery: async (db, cancellationToken) =>
+            await db.Database.CanConnectAsync(cancellationToken) &&
+            !(await db.Database.GetPendingMigrationsAsync(cancellationToken)).Any());
 
 var app = builder.Build();
+
+app.UseTrustedForwarding();
+
+app.UseExceptionHandler(errorApp =>
+{
+    errorApp.Run(async context =>
+    {
+        const int status = StatusCodes.Status500InternalServerError;
+
+        var problem = ApiProblems.FromStatus(context, status);
+
+        context.Response.Headers.CacheControl = "no-store";
+
+        await Results.Json(
+            problem,
+            contentType: "application/problem+json",
+            statusCode: status)
+            .ExecuteAsync(context);
+    });
+});
+
+app.UseStatusCodePages(async statusContext =>
+{
+    var context = statusContext.HttpContext;
+
+    if (!context.Request.Path.StartsWithSegments("/api/v1"))
+    {
+        return;
+    }
+
+    var status = context.Response.StatusCode;
+    var problem = ApiProblems.FromStatus(context, status);
+
+    context.Response.Headers.CacheControl = "no-store";
+
+    await Results.Json(
+        problem,
+        contentType: "application/problem+json",
+        statusCode: status)
+        .ExecuteAsync(context);
+});
+
+app.UseRouting();
+app.UsePublicApiRateLimiting();
 
 if (app.Environment.IsDevelopment())
 {

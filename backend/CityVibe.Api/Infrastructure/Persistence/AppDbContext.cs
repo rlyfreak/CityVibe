@@ -1,4 +1,4 @@
-
+using CityVibe.Api.Features.Catalog.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace CityVibe.Api.Infrastructure.Persistence;
@@ -7,6 +7,23 @@ public sealed class AppDbContext(
     DbContextOptions<AppDbContext> options)
     : DbContext(options)
 {
+    public DbSet<City> Cities => Set<City>();
+
+    public DbSet<Category> Categories => Set<Category>();
+
+    public DbSet<Tag> Tags => Set<Tag>();
+
+    public DbSet<Place> Places => Set<Place>();
+
+    public DbSet<PlaceRevision> PlaceRevisions
+        => Set<PlaceRevision>();
+
+    public DbSet<PlaceRevisionTag> PlaceRevisionTags
+        => Set<PlaceRevisionTag>();
+
+    public DbSet<ContentSource> ContentSources
+        => Set<ContentSource>();
+
     protected override void OnModelCreating(
         ModelBuilder modelBuilder)
     {
