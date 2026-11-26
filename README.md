@@ -64,7 +64,15 @@ ConnectionStrings__DefaultConnection.
     dotnet restore backend/CityVibe.sln --locked-mode
     dotnet tool restore
 
-### 6. Запуск backend
+### 6. Применение миграций PostgreSQL
+
+После настройки подключения и восстановления инструментов выполните из корня репозитория:
+
+    dotnet tool run dotnet-ef database update --project backend/CityVibe.Api
+
+Миграции создают таблицы и заполняют справочники. На чистой базе каталог без добавленных мест возвращает пустой список.
+
+### 7. Запуск backend
 
     dotnet run --project backend/CityVibe.Api
 
