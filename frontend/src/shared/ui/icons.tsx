@@ -1,4 +1,4 @@
-import type { JSX } from "react";
+import type { CSSProperties, JSX } from "react";
 
 const P: Record<string, JSX.Element> = {
   search: (
@@ -260,10 +260,12 @@ export function Icon({
   name,
   size = 20,
   className,
+  style,
 }: {
   name: string;
   size?: number;
   className?: string;
+  style?: CSSProperties;
 }) {
   return (
     <svg
@@ -276,6 +278,7 @@ export function Icon({
       strokeLinecap="round"
       strokeLinejoin="round"
       className={className}
+      style={style}
       aria-hidden="true"
     >
       {P[name] ?? P.compass}

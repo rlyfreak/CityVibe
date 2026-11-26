@@ -1,6 +1,11 @@
 /* ============================================================
    Форматирование, фильтры каталога, мета справочников.
    Slug категорий и тегов — из fixtures backend.
+
+   Бюджет по умолчанию НЕ задан: каталог показывает все места,
+   включая FROM и UNKNOWN. Ограничение появляется только после
+   явного действия пользователя и полностью снимается чипом,
+   кнопкой «Любой» и сбросом.
    ============================================================ */
 import type { PlaceListItemDto, TagDto, SortValue } from "./api/types";
 
@@ -61,6 +66,7 @@ export function fmtPrice(p: {
   if (t === "FROM" && min != null) return `от ${rub(min)} ₽`;
   return "Цена не уточнена";
 }
+
 export function fmtDuration(min: number | null, max: number | null): string {
   if (min == null && max == null) return "Время не указано";
   if (min != null && max != null && min !== max) return `${min}–${max} мин`;
@@ -77,6 +83,7 @@ export const fmtDate = (iso?: string | null) =>
         year: "numeric",
       }).format(new Date(iso))
     : "—";
+
 export const fmtDateTime = (iso?: string | null) =>
   iso
     ? new Intl.DateTimeFormat("ru-RU", {
@@ -136,6 +143,7 @@ export const plural = (n: number, f: [string, string, string]) => {
 /* Внешняя навигация: маршрут до адреса, координаты пользователя не передаём */
 export const buildMapUrl = (address: string) =>
   `https://yandex.ru/maps/?rtext=~${encodeURIComponent(address)}&rtt=auto`;
+
 export const shortId = (id?: string | null) => (id ? id.slice(0, 8) : "—");
 
 /* Название города для фразы «Куда сходить в …?» */
@@ -158,41 +166,46 @@ export interface CatalogFilters {
   pageSize: number;
 }
 
-/* Крайняя правая позиция ползунка = без ограничения.
-   По умолчанию бюджет установлен в 1500 ₽. Сброс возвращает это значение. */
-export const BUDGET_SLIDER_MAX = 5000;
+/* Точечное изменение фильтров. Чипы и сброс возвращают именно дельту,
+   чтобы не воскрешать устаревшие значения из замыкания рендера. */
+export type FilterPatch = Partial<CatalogFilters>;
 
+export const BUDGET_SLIDER_MAX = 5000;
+export const BUDGET_PRESETS = [500, 1000, 1500, 3000];
+
+/* Значение по умолчанию: бюджет не ограничен */
 export const DEFAULT_FILTERS: CatalogFilters = {
   q: "",
   categories: [],
   company: [],
   interest: [],
-  budgetMax: 1500,
+  budgetMax: null,
   durationMax: null,
   sort: "name_asc",
   page: 1,
   pageSize: 20,
 };
 
+/* Пустая строка параметра — это отсутствие фильтра, а не ноль.
+   Number('') === 0 раньше превращал ?budget_max= в строгий фильтр «бесплатно». */
+const readInt = (v: string | null): number | null => {
+  if (v == null || v.trim() === "") return null;
+  const n = Number(v);
+  return Number.isInteger(n) ? n : null;
+};
+
 export function parseFilters(sp: URLSearchParams): CatalogFilters {
-  const int = (v: string | null) => {
-    if (v === null || v === "") return null;
-    const n = Number(v);
-    return Number.isInteger(n) ? n : null;
-  };
-  const budget = int(sp.get("budget_max")),
-    dur = int(sp.get("duration_max"));
-  const page = int(sp.get("page")),
-    size = int(sp.get("page_size"));
+  const budget = readInt(sp.get("budget_max"));
+  const dur = readInt(sp.get("duration_max"));
+  const page = readInt(sp.get("page"));
+  const size = readInt(sp.get("page_size"));
   return {
     q: (sp.get("q") ?? "").slice(0, 100),
-    categories: sp.getAll("category"),
-    company: sp.getAll("company"),
-    interest: sp.getAll("interest"),
+    categories: sp.getAll("category").filter(Boolean),
+    company: sp.getAll("company").filter(Boolean),
+    interest: sp.getAll("interest").filter(Boolean),
     budgetMax:
-      budget != null && budget >= 0 && budget <= 1_000_000
-        ? budget
-        : DEFAULT_FILTERS.budgetMax,
+      budget != null && budget >= 0 && budget <= 1_000_000 ? budget : null,
     durationMax: dur != null && dur >= 1 && dur <= 1440 ? dur : null,
     sort: sp.get("sort") === "price_asc" ? "price_asc" : "name_asc",
     page: page != null && page >= 1 && page <= 1000 ? page : 1,
@@ -200,14 +213,30 @@ export function parseFilters(sp: URLSearchParams): CatalogFilters {
   };
 }
 
+/* В URL попадают только действующие значения.
+   budget_max отсутствует, пока пользователь явно не задал сумму. */
 export function filtersToParams(f: CatalogFilters): URLSearchParams {
   const sp = new URLSearchParams();
   if (f.q.trim()) sp.set("q", f.q.trim().slice(0, 100));
-  f.categories.forEach((c) => sp.append("category", c));
-  f.company.forEach((c) => sp.append("company", c));
-  f.interest.forEach((c) => sp.append("interest", c));
-  if (f.budgetMax != null) sp.set("budget_max", String(f.budgetMax));
-  if (f.durationMax != null) sp.set("duration_max", String(f.durationMax));
+  f.categories.forEach((c) => c && sp.append("category", c));
+  f.company.forEach((c) => c && sp.append("company", c));
+  f.interest.forEach((c) => c && sp.append("interest", c));
+  if (
+    f.budgetMax != null &&
+    Number.isInteger(f.budgetMax) &&
+    f.budgetMax >= 0 &&
+    f.budgetMax <= 1_000_000
+  ) {
+    sp.set("budget_max", String(f.budgetMax));
+  }
+  if (
+    f.durationMax != null &&
+    Number.isInteger(f.durationMax) &&
+    f.durationMax >= 1 &&
+    f.durationMax <= 1440
+  ) {
+    sp.set("duration_max", String(f.durationMax));
+  }
   if (f.sort !== "name_asc") sp.set("sort", f.sort);
   if (f.page !== 1) sp.set("page", String(f.page));
   if (f.pageSize !== 20) sp.set("page_size", String(f.pageSize));
@@ -222,29 +251,35 @@ export const hasActiveFilters = (f: CatalogFilters) =>
   f.budgetMax != null ||
   f.durationMax != null;
 
+/* Чипы активных фильтров. patch получает свежие фильтры и возвращает дельту. */
 export function activeFilterChips(
   f: CatalogFilters,
   catName: (s: string) => string,
   tagName: (s: string) => string,
-) {
+): {
+  key: string;
+  label: string;
+  patch: (prev: CatalogFilters) => FilterPatch;
+}[] {
   const chips: {
     key: string;
     label: string;
-    remove: (f: CatalogFilters) => CatalogFilters;
+    patch: (prev: CatalogFilters) => FilterPatch;
   }[] = [];
+
   if (f.q.trim())
     chips.push({
       key: "q",
       label: `«${f.q.trim()}»`,
-      remove: (x) => ({ ...x, q: "" }),
+      patch: () => ({ q: "" }),
     });
+
   f.categories.forEach((c) =>
     chips.push({
       key: "cat-" + c,
       label: catName(c),
-      remove: (x) => ({
-        ...x,
-        categories: x.categories.filter((v) => v !== c),
+      patch: (prev) => ({
+        categories: prev.categories.filter((v) => v !== c),
       }),
     }),
   );
@@ -252,35 +287,38 @@ export function activeFilterChips(
     chips.push({
       key: "co-" + c,
       label: tagName(c),
-      remove: (x) => ({ ...x, company: x.company.filter((v) => v !== c) }),
+      patch: (prev) => ({ company: prev.company.filter((v) => v !== c) }),
     }),
   );
   f.interest.forEach((c) =>
     chips.push({
       key: "in-" + c,
       label: tagName(c),
-      remove: (x) => ({ ...x, interest: x.interest.filter((v) => v !== c) }),
+      patch: (prev) => ({ interest: prev.interest.filter((v) => v !== c) }),
     }),
   );
+
   if (f.budgetMax != null)
     chips.push({
       key: "budget",
       label: `до ${f.budgetMax.toLocaleString("ru-RU")} ₽`,
-      remove: (x) => ({ ...x, budgetMax: null }),
+      patch: () => ({ budgetMax: null }),
     });
+
   if (f.durationMax != null)
     chips.push({
       key: "dur",
       label: `до ${fmtDuration(f.durationMax, f.durationMax)}`,
-      remove: (x) => ({ ...x, durationMax: null }),
+      patch: () => ({ durationMax: null }),
     });
+
   return chips;
 }
 
 /* Подсказка при пустой выдаче: какой фильтр ослабить */
 export function emptyHint(f: CatalogFilters): string {
   if (f.budgetMax != null)
-    return "Цена мест выше бюджета или не указана. Увеличьте бюджет либо снимите фильтр.";
+    return "Цена мест выше бюджета или не указана. Увеличьте бюджет либо выберите «Любой».";
   if (f.durationMax != null)
     return "Места без оценки времени исключаются. Увеличьте время или снимите фильтр.";
   if (f.q.trim())

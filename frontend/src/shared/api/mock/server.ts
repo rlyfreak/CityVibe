@@ -134,12 +134,18 @@ class HttpError extends Error {
     super();
   }
 }
-const fail = (
+
+/* Тип обязан быть аннотирован на константе, а не на стрелке:
+   только тогда TypeScript сужает типы после вызова never-функции.
+   Без этого `if (!rev) fail(404)` не сужает rev → лавина TS18048/TS2345. */
+type FailFn = (
   status: number,
   code?: string,
   title?: string,
   errors?: Record<string, string[]>,
-): never => {
+) => never;
+
+const fail: FailFn = (status, code, title, errors) => {
   throw new HttpError(problemRes(status, code, title, errors));
 };
 

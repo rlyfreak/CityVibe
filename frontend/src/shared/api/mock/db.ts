@@ -387,7 +387,7 @@ function buildPlaces(
         }),
       );
     }
-    seeds.forEach((s) => {
+    seeds.forEach((s: any) => {
       const entity: Entity = {
         id: s.id,
         cityId: db.city.id,
@@ -765,17 +765,22 @@ const KEY = "cityvibe.mock.db.v8";
    поэтому изменения одной вкладки не видны другой. Всегда читаем из localStorage. */
 export async function loadDb(): Promise<Db> {
   try {
-    const raw = localStorage.getItem(KEY)
+    const raw = localStorage.getItem(KEY);
     if (raw) {
-      const db = JSON.parse(raw) as Db
-      if (db.meta.version === SEED_VERSION && Date.now() - db.meta.seededAt < 20 * 86400_000) {
-        return db
+      const db = JSON.parse(raw) as Db;
+      if (
+        db.meta.version === SEED_VERSION &&
+        Date.now() - db.meta.seededAt < 20 * 86400_000
+      ) {
+        return db;
       }
     }
-  } catch { /* повреждённое хранилище — пересобираем */ }
-  const db = build(await loadFixtures())
-  saveDb(db)
-  return db
+  } catch {
+    /* повреждённое хранилище — пересобираем */
+  }
+  const db = build(await loadFixtures());
+  saveDb(db);
+  return db;
 }
 
 export class QuotaError extends Error {}

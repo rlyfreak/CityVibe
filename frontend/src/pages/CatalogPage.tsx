@@ -1,13 +1,18 @@
 /* ============================================================
    Единый каталог /places: он же подбор.
-   Фильтры живут в URL, поиск с debounce 300 мс,
-   смена условий сбрасывает страницу.
-   Бюджет по умолчанию не ограничен: ползунок в крайнем правом
-   положении, значение «Любой». Сброс возвращает это состояние.
+
+   Источник истины — URL. Любое изменение фильтров применяется
+   функциональным обновлением searchParams: патч строится от
+   свежайшего состояния, поэтому снятый бюджет не может вернуться
+   из устаревшего замыкания рендера.
+
+   Бюджет по умолчанию не ограничен — видны все места, включая
+   «от …» и «цена не уточнена». Ограничение задаётся пресетом,
+   ползунком или точной суммой и снимается чипом, «Любой» и сбросом.
    ============================================================ */
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import type { CatalogFilters } from "../shared/lib";
+import type { CatalogFilters, FilterPatch } from "../shared/lib";
 import {
   parseFilters,
   filtersToParams,
@@ -17,6 +22,7 @@ import {
   DEFAULT_FILTERS,
   fmtDuration,
   TAG_ICON,
+  BUDGET_PRESETS,
   BUDGET_SLIDER_MAX,
 } from "../shared/lib";
 import { useCategories, useTags, usePlaces } from "../shared/api/queries";
@@ -33,10 +39,14 @@ import { Icon } from "../shared/ui/icons";
 function FiltersPanel({
   f,
   onChange,
+  onReset,
   open,
 }: {
   f: CatalogFilters;
-  onChange: (p: Partial<CatalogFilters>) => void;
+  onChange: (
+    patch: FilterPatch | ((prev: CatalogFilters) => FilterPatch),
+  ) => void;
+  onReset: () => void;
   open: boolean;
 }) {
   const { data: cats } = useCategories();
@@ -46,23 +56,9 @@ function FiltersPanel({
   const toggle = (arr: string[], v: string) =>
     arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v];
 
-  /* Ползунок: крайняя правая позиция снимает ограничение */
-  const sliderValue =
-    f.budgetMax == null
-      ? BUDGET_SLIDER_MAX
-      : Math.min(f.budgetMax, BUDGET_SLIDER_MAX);
-  const onSlider = (raw: number) =>
-    onChange({ budgetMax: raw >= BUDGET_SLIDER_MAX ? null : raw });
-  /* Поле точного значения: пустое поле тоже снимает ограничение */
-  const onInput = (raw: string) => {
-    if (raw.trim() === "") {
-      onChange({ budgetMax: null });
-      return;
-    }
-    const n = Math.round(Number(raw));
-    if (Number.isFinite(n))
-      onChange({ budgetMax: Math.max(0, Math.min(1_000_000, n)) });
-  };
+  /* Ползунок показываем только при активном ограничении:
+     «Любой» — отдельное явное состояние, а не крайняя позиция шкалы. */
+  const sliderMax = Math.max(BUDGET_SLIDER_MAX, f.budgetMax ?? 0);
 
   return (
     <aside
@@ -78,18 +74,40 @@ function FiltersPanel({
               : `до ${f.budgetMax.toLocaleString("ru-RU")} ₽`}
           </span>
         </div>
-        <input
-          type="range"
-          min={0}
-          max={BUDGET_SLIDER_MAX}
-          step={100}
-          value={sliderValue}
-          aria-label="Максимальный бюджет, рублей"
-          aria-valuetext={
-            f.budgetMax == null ? "Без ограничения" : `до ${f.budgetMax} рублей`
-          }
-          onChange={(e) => onSlider(Number(e.target.value))}
-        />
+
+        <div className="fgroup-chips">
+          <button
+            className="chip"
+            aria-pressed={f.budgetMax == null}
+            onClick={() => onChange({ budgetMax: null })}
+          >
+            Любой
+          </button>
+          {BUDGET_PRESETS.map((v) => (
+            <button
+              key={v}
+              className="chip tabular"
+              aria-pressed={f.budgetMax === v}
+              onClick={() => onChange({ budgetMax: v })}
+            >
+              до {v.toLocaleString("ru-RU")} ₽
+            </button>
+          ))}
+        </div>
+
+        {f.budgetMax != null && (
+          <input
+            type="range"
+            min={0}
+            max={sliderMax}
+            step={100}
+            value={Math.min(f.budgetMax, sliderMax)}
+            aria-label="Максимальный бюджет, рублей"
+            aria-valuetext={`до ${f.budgetMax} рублей`}
+            onChange={(e) => onChange({ budgetMax: Number(e.target.value) })}
+          />
+        )}
+
         <input
           className="input tabular"
           type="number"
@@ -97,9 +115,18 @@ function FiltersPanel({
           max={1000000}
           inputMode="numeric"
           value={f.budgetMax ?? ""}
-          placeholder="Без ограничения"
+          placeholder="Своя сумма, ₽ — пусто означает любой"
           aria-label="Бюджет в рублях, точное значение"
-          onChange={(e) => onInput(e.target.value)}
+          onChange={(e) => {
+            const raw = e.target.value;
+            if (raw.trim() === "") {
+              onChange({ budgetMax: null });
+              return;
+            }
+            const n = Math.round(Number(raw));
+            if (Number.isFinite(n))
+              onChange({ budgetMax: Math.max(0, Math.min(1_000_000, n)) });
+          }}
         />
       </div>
 
@@ -134,13 +161,14 @@ function FiltersPanel({
           }
           aria-label="Свободное время в минутах"
           onChange={(e) => {
-            const v = e.target.value;
-            onChange({
-              durationMax:
-                v === ""
-                  ? null
-                  : Math.max(1, Math.min(1440, Math.round(Number(v)))),
-            });
+            const raw = e.target.value;
+            if (raw.trim() === "") {
+              onChange({ durationMax: null });
+              return;
+            }
+            const n = Math.round(Number(raw));
+            if (Number.isFinite(n))
+              onChange({ durationMax: Math.max(1, Math.min(1440, n)) });
           }}
         />
       </div>
@@ -153,7 +181,11 @@ function FiltersPanel({
               key={t.id}
               className="chip"
               aria-pressed={f.company.includes(t.slug)}
-              onClick={() => onChange({ company: toggle(f.company, t.slug) })}
+              onClick={() =>
+                onChange((prev) => ({
+                  company: toggle(prev.company, t.slug),
+                }))
+              }
             >
               <Icon name={TAG_ICON[t.slug] ?? "users"} size={15} /> {t.name}
             </button>
@@ -169,7 +201,11 @@ function FiltersPanel({
               key={t.id}
               className="chip"
               aria-pressed={f.interest.includes(t.slug)}
-              onClick={() => onChange({ interest: toggle(f.interest, t.slug) })}
+              onClick={() =>
+                onChange((prev) => ({
+                  interest: toggle(prev.interest, t.slug),
+                }))
+              }
             >
               <Icon name={TAG_ICON[t.slug] ?? "spark"} size={15} /> {t.name}
             </button>
@@ -186,7 +222,9 @@ function FiltersPanel({
               className="chip"
               aria-pressed={f.categories.includes(c.slug)}
               onClick={() =>
-                onChange({ categories: toggle(f.categories, c.slug) })
+                onChange((prev) => ({
+                  categories: toggle(prev.categories, c.slug),
+                }))
               }
             >
               {c.name}
@@ -195,10 +233,7 @@ function FiltersPanel({
         </div>
       </div>
 
-      <button
-        className="btn btn-ghost btn-block"
-        onClick={() => onChange({ ...DEFAULT_FILTERS, pageSize: f.pageSize })}
-      >
+      <button className="btn btn-ghost btn-block" onClick={onReset}>
         <Icon name="x" size={15} /> Сбросить фильтры
       </button>
     </aside>
@@ -214,16 +249,40 @@ export default function CatalogPage() {
   const [panelOpen, setPanelOpen] = useState(() => hasActiveFilters(f));
   const [text, setText] = useState(f.q);
 
-  const change = (patch: Partial<CatalogFilters>) => {
-    const next = { ...f, ...patch };
-    if (!("page" in patch)) next.page = 1;
-    setSp(filtersToParams(next), { replace: true });
-  };
-  const resetAll = () => change({ ...DEFAULT_FILTERS, pageSize: f.pageSize });
+  /* Единственная точка изменения фильтров.
+     Функциональный апдейтер читает актуальные searchParams, а не f из рендера:
+     снятый бюджет физически не может вернуться из старого замыкания. */
+  const applyPatch = useCallback(
+    (patch: FilterPatch | ((prev: CatalogFilters) => FilterPatch)) => {
+      setSp(
+        (prevSp) => {
+          const current = parseFilters(prevSp);
+          const delta = typeof patch === "function" ? patch(current) : patch;
+          const next = { ...current, ...delta };
+          if (!("page" in delta)) next.page = 1;
+          return filtersToParams(next);
+        },
+        { replace: true },
+      );
+    },
+    [setSp],
+  );
 
+  const resetAll = useCallback(() => {
+    setSp(
+      (prevSp) =>
+        filtersToParams({
+          ...DEFAULT_FILTERS,
+          pageSize: parseFilters(prevSp).pageSize,
+        }),
+      { replace: true },
+    );
+  }, [setSp]);
+
+  /* Поиск с debounce 300 мс; патч функциональный, состояние не устаревает */
   useEffect(() => {
     if (text === f.q) return;
-    const t = setTimeout(() => change({ q: text.slice(0, 100) }), 300);
+    const t = setTimeout(() => applyPatch({ q: text.slice(0, 100) }), 300);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text]);
@@ -262,7 +321,7 @@ export default function CatalogPage() {
         <button
           className="chip"
           aria-pressed={f.categories.length === 0}
-          onClick={() => change({ categories: [] })}
+          onClick={() => applyPatch({ categories: [] })}
         >
           Все
         </button>
@@ -272,11 +331,11 @@ export default function CatalogPage() {
             className="chip"
             aria-pressed={f.categories.includes(c.slug)}
             onClick={() =>
-              change({
-                categories: f.categories.includes(c.slug)
-                  ? f.categories.filter((x) => x !== c.slug)
-                  : [...f.categories, c.slug],
-              })
+              applyPatch((prev) => ({
+                categories: prev.categories.includes(c.slug)
+                  ? prev.categories.filter((x) => x !== c.slug)
+                  : [...prev.categories, c.slug],
+              }))
             }
           >
             {c.name}
@@ -296,7 +355,13 @@ export default function CatalogPage() {
       </div>
 
       <div className="catalog-grid">
-        <FiltersPanel f={f} onChange={change} open={panelOpen} />
+        <FiltersPanel
+          f={f}
+          onChange={applyPatch}
+          onReset={resetAll}
+          open={panelOpen}
+        />
+
         <section aria-label="Результаты">
           {chips.length > 0 && (
             <div className="active-chips">
@@ -304,7 +369,7 @@ export default function CatalogPage() {
                 <button
                   key={c.key}
                   className="chip chip-remove"
-                  onClick={() => change(c.remove(f))}
+                  onClick={() => applyPatch(c.patch)}
                   aria-label={`Убрать фильтр ${c.label}`}
                 >
                   {c.label}{" "}
@@ -330,7 +395,7 @@ export default function CatalogPage() {
               className="input"
               value={f.sort}
               onChange={(e) =>
-                change({ sort: e.target.value as CatalogFilters["sort"] })
+                applyPatch({ sort: e.target.value as CatalogFilters["sort"] })
               }
               aria-label="Сортировка"
             >
@@ -340,7 +405,7 @@ export default function CatalogPage() {
             <select
               className="input hide-mobile"
               value={f.pageSize}
-              onChange={(e) => change({ pageSize: Number(e.target.value) })}
+              onChange={(e) => applyPatch({ pageSize: Number(e.target.value) })}
               aria-label="Размер страницы"
             >
               <option value={10}>по 10</option>
@@ -379,7 +444,7 @@ export default function CatalogPage() {
                   page={data.page}
                   pageSize={data.pageSize}
                   total={data.total}
-                  onPage={(p) => change({ page: p })}
+                  onPage={(p) => applyPatch({ page: p })}
                 />
               )}
             </>

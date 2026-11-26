@@ -74,11 +74,7 @@ export function PlaceCard({
               fontSize: 11,
             }}
           >
-            <Icon
-              name="alert"
-              size={12}
-              style={{ marginRight: 4, verticalAlign: "middle" }}
-            />
+            <Icon name="alert" size={12} />
             Возможно, потребуется больше ₽
           </div>
         )}
