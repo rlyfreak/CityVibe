@@ -1,0 +1,111 @@
+{
+  "page": 1,
+  "pageSize": 20,
+  "total": 8,
+  "items": [
+    {
+      "id": "a0000000-0000-4000-8000-000000000008",
+      "actorId": "30000000-0000-4000-8000-000000000001",
+      "action": "submit",
+      "entityType": "collection",
+      "entityId": "90000000-0000-4000-8000-000000000005",
+      "revisionId": "80000000-0000-4000-8000-000000000005",
+      "beforeState": "DRAFT",
+      "afterState": "PENDING_REVIEW",
+      "reason": null,
+      "timestamp": "2026-11-25T09:35:00Z",
+      "requestId": "demo-req-0008"
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000007",
+      "actorId": "30000000-0000-4000-8000-000000000001",
+      "action": "submit",
+      "entityType": "place",
+      "entityId": "20000000-0000-4000-8000-000000000007",
+      "revisionId": "40000000-0000-4000-8000-000000000007",
+      "beforeState": "DRAFT",
+      "afterState": "PENDING_REVIEW",
+      "reason": null,
+      "timestamp": "2026-11-25T08:35:00Z",
+      "requestId": "demo-req-0007"
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000001",
+      "actorId": "30000000-0000-4000-8000-000000000001",
+      "action": "create",
+      "entityType": "place",
+      "entityId": "20000000-0000-4000-8000-000000000006",
+      "revisionId": "40000000-0000-4000-8000-000000000006",
+      "beforeState": null,
+      "afterState": "DRAFT",
+      "reason": null,
+      "timestamp": "2026-11-25T08:00:00Z",
+      "requestId": "demo-req-0001"
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000006",
+      "actorId": "30000000-0000-4000-8000-000000000003",
+      "action": "approve",
+      "entityType": "place",
+      "entityId": "20000000-0000-4000-8000-000000000008",
+      "revisionId": "40000000-0000-4000-8000-000000000108",
+      "beforeState": "UNDER_REVIEW",
+      "afterState": "APPROVED",
+      "reason": "Повторная проверка: цены и режим работы подтверждены источником",
+      "timestamp": "2026-11-24T19:30:00Z",
+      "requestId": "demo-req-0006"
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000003",
+      "actorId": "30000000-0000-4000-8000-000000000003",
+      "action": "publish",
+      "entityType": "collection",
+      "entityId": "90000000-0000-4000-8000-000000000001",
+      "revisionId": "80000000-0000-4000-8000-000000000001",
+      "beforeState": "APPROVED",
+      "afterState": "PUBLISHED",
+      "reason": "Состав и описания проверены",
+      "timestamp": "2026-11-24T19:05:00Z",
+      "requestId": "demo-req-0003"
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000002",
+      "actorId": "30000000-0000-4000-8000-000000000003",
+      "action": "publish",
+      "entityType": "place",
+      "entityId": "20000000-0000-4000-8000-000000000003",
+      "revisionId": "40000000-0000-4000-8000-000000000003",
+      "beforeState": "APPROVED",
+      "afterState": "PUBLISHED",
+      "reason": "Данные проверены",
+      "timestamp": "2026-11-24T19:00:00Z",
+      "requestId": "demo-req-0002"
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000005",
+      "actorId": "30000000-0000-4000-8000-000000000002",
+      "action": "suspend",
+      "entityType": "place",
+      "entityId": "20000000-0000-4000-8000-000000000008",
+      "revisionId": "40000000-0000-4000-8000-000000000008",
+      "beforeState": "ACTIVE",
+      "afterState": "SUSPENDED",
+      "reason": "Источник требует перепроверки",
+      "timestamp": "2026-11-23T14:20:00Z",
+      "requestId": "demo-req-0005"
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000004",
+      "actorId": "30000000-0000-4000-8000-000000000003",
+      "action": "needs-info",
+      "entityType": "place",
+      "entityId": "20000000-0000-4000-8000-000000000010",
+      "revisionId": "40000000-0000-4000-8000-000000000010",
+      "beforeState": "UNDER_REVIEW",
+      "afterState": "NEEDS_INFO",
+      "reason": "Уточните верхнюю границу цены и приложите официальный источник с расценками",
+      "timestamp": "2026-11-23T11:45:00Z",
+      "requestId": "demo-req-0004"
+    }
+  ]
+}

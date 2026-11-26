@@ -1,0 +1,7 @@
+{
+  "type": "about:blank",
+  "title": "Authentication required",
+  "status": 401,
+  "code": "AUTH_REQUIRED",
+  "traceId": "demo-trace-401"
+}

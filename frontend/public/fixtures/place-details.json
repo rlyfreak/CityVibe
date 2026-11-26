@@ -1,0 +1,42 @@
+{
+    "id":  "20000000-0000-4000-8000-000000000003",
+    "openingHours":  "10:00-18:00",
+    "name":  "Демо-музей",
+    "durationMaxMinutes":  90,
+    "checkedAt":  "2026-11-24T19:00:00Z",
+    "slug":  "demo-museum",
+    "media":  [
+
+              ],
+    "priceMinKopecks":  30000,
+    "ageLabel":  "6+",
+    "address":  "Демонстрационный адрес 3",
+    "mapUrl":  "https://example.com/map",
+    "tags":  [
+                 {
+                     "name":  "Спокойный отдых",
+                     "id":  "51000000-0000-4000-8000-000000000001",
+                     "slug":  "quiet",
+                     "kind":  "interest"
+                 },
+                 {
+                     "name":  "Искусство",
+                     "id":  "51000000-0000-4000-8000-000000000003",
+                     "slug":  "art",
+                     "kind":  "interest"
+                 },
+                 {
+                     "name":  "С другом",
+                     "id":  "51000000-0000-4000-8000-000000000008",
+                     "slug":  "with-friend",
+                     "kind":  "company"
+                 }
+             ],
+    "category":  "culture",
+    "durationMinMinutes":  60,
+    "description":  "Синтетическая карточка для разработки и тестирования CityVibe.",
+    "priceMaxKopecks":  60000,
+    "priceType":  "RANGE",
+    "websiteUrl":  null,
+    "officialSourceUrl":  "https://example.com/source"
+}

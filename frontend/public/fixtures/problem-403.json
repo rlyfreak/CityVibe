@@ -1,0 +1,7 @@
+{
+  "type": "about:blank",
+  "title": "Access denied",
+  "status": 403,
+  "code": "ACCESS_DENIED",
+  "traceId": "demo-trace-403"
+}

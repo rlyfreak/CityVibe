@@ -1,0 +1,52 @@
+{
+  "page": 1,
+  "pageSize": 20,
+  "total": 5,
+  "items": [
+    {
+      "id": "90000000-0000-4000-8000-000000000001",
+      "slug": "quiet-weekend",
+      "status": "ACTIVE",
+      "publishedRevisionId": "80000000-0000-4000-8000-000000000001",
+      "latestRevisionId": "80000000-0000-4000-8000-000000000001",
+      "latestRevisionStatus": "PUBLISHED",
+      "etag": "\"2\""
+    },
+    {
+      "id": "90000000-0000-4000-8000-000000000002",
+      "slug": "creative-day",
+      "status": "ACTIVE",
+      "publishedRevisionId": "80000000-0000-4000-8000-000000000002",
+      "latestRevisionId": "80000000-0000-4000-8000-000000000002",
+      "latestRevisionStatus": "PUBLISHED",
+      "etag": "\"2\""
+    },
+    {
+      "id": "90000000-0000-4000-8000-000000000003",
+      "slug": "demo-empty",
+      "status": "ACTIVE",
+      "publishedRevisionId": "80000000-0000-4000-8000-000000000003",
+      "latestRevisionId": "80000000-0000-4000-8000-000000000003",
+      "latestRevisionStatus": "PUBLISHED",
+      "etag": "\"2\""
+    },
+    {
+      "id": "90000000-0000-4000-8000-000000000004",
+      "slug": "demo-collection-draft",
+      "status": "ACTIVE",
+      "publishedRevisionId": null,
+      "latestRevisionId": "80000000-0000-4000-8000-000000000004",
+      "latestRevisionStatus": "DRAFT",
+      "etag": "\"1\""
+    },
+    {
+      "id": "90000000-0000-4000-8000-000000000005",
+      "slug": "demo-collection-review",
+      "status": "ACTIVE",
+      "publishedRevisionId": null,
+      "latestRevisionId": "80000000-0000-4000-8000-000000000005",
+      "latestRevisionStatus": "PENDING_REVIEW",
+      "etag": "\"1\""
+    }
+  ]
+}

@@ -1,0 +1,87 @@
+{
+    "total":  5,
+    "pageSize":  20,
+    "page":  1,
+    "items":  [
+                  {
+                      "slug":  "demo-gallery",
+                      "id":  "20000000-0000-4000-8000-000000000001",
+                      "priceMaxKopecks":  50000,
+                      "durationMinMinutes":  40,
+                      "category":  "culture",
+                      "durationMaxMinutes":  60,
+                      "priceType":  "FIXED",
+                      "name":  "Демо-галерея",
+                      "address":  "Демонстрационный адрес 1",
+                      "checkedAt":  "2026-11-24T19:00:00Z",
+                      "priceMinKopecks":  50000,
+                      "media":  [
+
+                                ]
+                  },
+                  {
+                      "slug":  "demo-cafe",
+                      "id":  "20000000-0000-4000-8000-000000000002",
+                      "priceMaxKopecks":  null,
+                      "durationMinMinutes":  30,
+                      "category":  "food",
+                      "durationMaxMinutes":  90,
+                      "priceType":  "FROM",
+                      "name":  "Демо-кафе",
+                      "address":  "Демонстрационный адрес 2",
+                      "checkedAt":  "2026-11-24T19:00:00Z",
+                      "priceMinKopecks":  70000,
+                      "media":  [
+
+                                ]
+                  },
+                  {
+                      "slug":  "demo-museum",
+                      "id":  "20000000-0000-4000-8000-000000000003",
+                      "priceMaxKopecks":  60000,
+                      "durationMinMinutes":  60,
+                      "category":  "culture",
+                      "durationMaxMinutes":  90,
+                      "priceType":  "RANGE",
+                      "name":  "Демо-музей",
+                      "address":  "Демонстрационный адрес 3",
+                      "checkedAt":  "2026-11-24T19:00:00Z",
+                      "priceMinKopecks":  30000,
+                      "media":  [
+
+                                ]
+                  },
+                  {
+                      "slug":  "demo-park",
+                      "id":  "20000000-0000-4000-8000-000000000004",
+                      "priceMaxKopecks":  0,
+                      "durationMinMinutes":  30,
+                      "category":  "outdoors",
+                      "durationMaxMinutes":  120,
+                      "priceType":  "FREE",
+                      "name":  "Демо-парк",
+                      "address":  "Демонстрационный адрес 4",
+                      "checkedAt":  "2026-11-24T19:00:00Z",
+                      "priceMinKopecks":  0,
+                      "media":  [
+
+                                ]
+                  },
+                  {
+                      "slug":  "demo-studio",
+                      "id":  "20000000-0000-4000-8000-000000000005",
+                      "priceMaxKopecks":  null,
+                      "durationMinMinutes":  null,
+                      "category":  "creative",
+                      "durationMaxMinutes":  null,
+                      "priceType":  "UNKNOWN",
+                      "name":  "Демо-студия",
+                      "address":  "Демонстрационный адрес 5",
+                      "checkedAt":  "2026-11-24T19:00:00Z",
+                      "priceMinKopecks":  null,
+                      "media":  [
+
+                                ]
+                  }
+              ]
+}
