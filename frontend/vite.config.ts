@@ -8,7 +8,7 @@ const upstream = new http.Agent({ keepAlive: true, family: 4, maxSockets: 8 })
 export default defineConfig({
   plugins: [react()],
   server: {
-    host: true,
+    host: '127.0.0.1',
     port: 5173,
     strictPort: true,
     proxy: {

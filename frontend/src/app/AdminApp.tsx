@@ -10,6 +10,7 @@ import {
   NavLink,
   Navigate,
   Outlet,
+  createPath,
   useLocation,
   useNavigate,
   Link,
@@ -54,7 +55,7 @@ function Guard() {
     );
   if (error || !me)
     return (
-      <Navigate to="/admin/login" replace state={{ from: loc.pathname }} />
+      <Navigate to="/admin/login" replace state={{ from: createPath(loc) }} />
     );
   return <Outlet />;
 }

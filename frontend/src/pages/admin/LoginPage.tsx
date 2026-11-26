@@ -1,6 +1,6 @@
 /* Вход: GET /auth/csrf → POST /auth/login с X-CSRF-TOKEN → cookie-сессия.
    Список аккаунтов берётся из утверждённого users.json (mock-режим).
-   Пароль на стенде равен логину — в фиксе паролей нет. */
+   В mock-режиме пароль совпадает с логином. */
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
@@ -10,13 +10,14 @@ import { useDemoAccounts } from "../../shared/api/admin";
 import { Icon, Logo } from "../../shared/ui/icons";
 import { Field, Spinner } from "../../shared/ui/bits";
 import { ROLE_LABEL } from "../../shared/ui/adminBits";
+import { adminReturnPath } from "./adminReturnPath";
 
 export default function LoginPage() {
   const nav = useNavigate();
   const loc = useLocation();
   const qc = useQueryClient();
   const { data: accounts } = useDemoAccounts();
-  const from = (loc.state as { from?: string } | null)?.from ?? "/admin/places";
+  const from = adminReturnPath(loc.state?.from);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -58,33 +59,26 @@ export default function LoginPage() {
           <br />
           публикация
         </h1>
-        {/* <p>
-          Редактор ведёт карточку от черновика до публикации,
-          администратор дополнительно видит журнал действий и сбрасывает
-          демо-данные.
-        </p> */}
         <div className="adm-roles">
           <div className="adm-role">
             <Icon name="brush" size={18} />
             <div>
               <b>Редактор</b>
-              <span>
-                Готовит и публикует карточки, скрывает и возвращает их
-              </span>
+              <span>Создаёт и правит свои черновики, отправляет их на проверку</span>
             </div>
           </div>
           <div className="adm-role">
             <Icon name="shield" size={18} />
             <div>
               <b>Модератор</b>
-              <span>То же и очередь проверки</span>
+              <span>Ведёт очередь проверки, публикует, скрывает и восстанавливает карточки, читает журнал</span>
             </div>
           </div>
           <div className="adm-role">
             <Icon name="sliders" size={18} />
             <div>
               <b>Админ</b>
-              <span>Все права, удаление и журнал действий</span>
+              <span>Управляет аккаунтами, может скрывать карточки и читать журнал</span>
             </div>
           </div>
         </div>

@@ -27,6 +27,7 @@ async function testServer(context, mode, fetchHandler) {
   });
   const server = await createServer({
     configFile: false,
+    optimizeDeps: { noDiscovery: true, include: [] },
     server: { middlewareMode: true, hmr: false, watch: null },
   });
   context.after(() => server.close());
@@ -45,6 +46,27 @@ async function fixtureFetch(path) {
 
 const rejects = (promise, status, code) =>
   assert.rejects(promise, error => error.status === status && error.code === code);
+
+test("login preserves an internal admin destination and drops untrusted return paths", async context => {
+  const server = await testServer(context, "mock", fixtureFetch);
+  const { adminReturnPath } = await server.ssrLoadModule("/src/pages/admin/adminReturnPath.ts");
+  const destination = "/admin/revisions/place/123?q=test%20place#sources";
+  assert.equal(adminReturnPath(destination), destination);
+  assert.equal(adminReturnPath("/admin/collections?q=https%3A%2F%2Fexample.invalid"), "/admin/collections?q=https%3A%2F%2Fexample.invalid");
+  assert.equal(adminReturnPath("/admin"), "/admin");
+
+  for (const value of [
+    undefined, null, { pathname: "/admin" }, "admin/places",
+    "https://example.invalid/admin", "//example.invalid/admin",
+    "/\\example.invalid/admin", "/admin/\\example.invalid", "/admin\t/places",
+    "/admin/%5Cexample.invalid", "/admin/%2Fexample.invalid",
+    "/admin/../../places", "/admin/%2e%2e/contact", "/administrator",
+    "/admin/login?next=places", "/ADMIN/%6Cogin", "/admin//login",
+    "/admin/%broken",
+  ]) {
+    assert.equal(adminReturnPath(value), "/admin/places", JSON.stringify(value));
+  }
+});
 
 test("form writes the full draft, nulls and UTC dates without server-owned fields", async context => {
   const server = await testServer(context, "mock", fixtureFetch);

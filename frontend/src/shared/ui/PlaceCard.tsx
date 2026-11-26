@@ -1,6 +1,6 @@
 /* Карточка места в списках: каталог, подборки, «ещё в категории» */
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import type { PlaceListItemDto } from "../api/types";
 import { useCategories } from "../api/queries";
 import { fmtPrice, fmtDuration, fmtDate } from "../lib";
@@ -20,6 +20,7 @@ export function PlaceCard({
     cats?.find((c) => c.slug === place.category)?.name ?? place.category;
   const [imgFailed, setImgFailed] = useState(false);
   const media = place.media[0];
+  const { pathname, search } = useLocation();
 
   /* Проверяем, превышает ли верхняя граница цены заданный пользователем бюджет */
   const budgetKop = budgetMax != null ? budgetMax * 100 : null;
@@ -31,7 +32,11 @@ export function PlaceCard({
       place.priceType === "FROM");
 
   return (
-    <Link to={`/places/${place.slug}`} className="card card-hover place-card">
+    <Link
+      to={`/places/${place.slug}`}
+      state={{ catalogSearch: pathname === "/places" ? search : "" }}
+      className="card card-hover place-card"
+    >
       <div className="art">
         {media && !imgFailed ? (
           <img
