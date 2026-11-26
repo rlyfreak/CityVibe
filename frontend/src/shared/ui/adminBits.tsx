@@ -8,7 +8,7 @@ import type {
   Role,
   CurrentUserDto,
 } from "../api/types";
-import { can, ENFORCE_AUTHOR_SEPARATION } from "../api/admin";
+import { availableActions, can } from "../api/permissions";
 import { revLabel, entityLabel } from "../admin-language";
 
 function useTrap(open: boolean, onClose: () => void) {
@@ -290,20 +290,6 @@ export function ConflictBanner({
   );
 }
 
-/* Решения: доступные действия строго по §17/§19 */
-export function availableActions(status: RevisionStatus | null, user: CurrentUserDto | undefined, isAuthor: boolean): string[] {
-  if (!status || !user) return []
-  const blocked = ENFORCE_AUTHOR_SEPARATION && isAuthor
-  /* take/approve/reject/publish — только Moderator и Admin */
-  if (can.moderate(user) && !blocked) {
-    if (status === 'PENDING_REVIEW') return ['take']
-    if (status === 'UNDER_REVIEW') return ['approve', 'needs-info', 'reject']
-    if (status === 'APPROVED') return ['publish']
-  }
-  /* submit — Editor, Moderator, Admin (автор черновика) */
-  if (can.submit(user) && status === 'DRAFT' && can.editDraft(user, isAuthor ? user.id : null)) return ['submit']
-  return []
-}
 const ACT_META: Record<
   string,
   {
@@ -357,7 +343,7 @@ export function DecisionButtons({
   const actions = availableActions(status, user, isAuthor);
   if (!actions.length) {
         const why =
-          ENFORCE_AUTHOR_SEPARATION && isAuthor
+          can.moderate(user) && isAuthor && status === "APPROVED"
             ? "Ваша ревизия — нужен второй участник"
             : status === "PUBLISHED"
               ? "Ревизия опубликована"

@@ -37,11 +37,7 @@ export default function LoginPage() {
     } catch (err) {
       if (err instanceof ApiError) {
         setError(
-          err.is(ERR.RATE)
-            ? "Слишком много попыток. Подождите минуту и попробуйте снова."
-            : err.is(ERR.CSRF)
-              ? "CSRF-токен устарел. Повторите вход — токен обновится автоматически."
-              : err.userMessage,
+          err.is(ERR.AUTH) ? "Неверный логин или пароль" : err.userMessage,
         );
       } else setError("Не удалось связаться с сервером");
     } finally {

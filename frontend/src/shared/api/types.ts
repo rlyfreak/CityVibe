@@ -131,13 +131,13 @@ export interface ContentSourceDto {
   sourceUrl: string;
   sourceType: string;
   checkedAt: string;
-  evidenceNote: string;
+  evidenceNote: string | null;
 }
 export interface ContentSourceInput {
   sourceUrl: string;
   sourceType: string;
   checkedAt: string;
-  evidenceNote: string;
+  evidenceNote?: string | null;
 }
 export interface RevisionMediaDto {
   mediaId: string;
@@ -146,17 +146,23 @@ export interface RevisionMediaDto {
 }
 
 /* §23 PlaceRevisionDto */
-export interface PlaceRevisionDto {
+export interface PlaceRevisionDto extends Omit<PlaceRevisionInput, "sources"> {
   id: string;
   placeId: string;
   revisionNo: number;
   status: RevisionStatus;
   authorId: string;
-  name: string | null;
+  reviewDueAt: string | null;
+  sources: ContentSourceDto[];
+}
+
+/* §23 UpdatePlaceRevisionRequest — только редактируемые поля, PUT передаёт полное состояние */
+export interface PlaceRevisionInput {
+  name: string;
   description: string | null;
   categoryId: string | null;
   address: string | null;
-  priceType: PriceType | null;
+  priceType: PriceType;
   priceMinKopecks: number | null;
   priceMaxKopecks: number | null;
   durationMinMinutes: number | null;
@@ -166,36 +172,13 @@ export interface PlaceRevisionDto {
   mapUrl: string | null;
   ageLabel: string | null;
   checkedAt: string | null;
-  reviewDueAt: string | null;
-  tagIds: string[];
-  sources: ContentSourceDto[];
-  media: RevisionMediaDto[];
-}
-
-/* §23 UpdatePlaceRevisionRequest — только редактируемые поля, PUT передаёт полное состояние */
-export interface PlaceRevisionInput {
-  name: string;
-  description: string;
-  categoryId: string;
-  address: string;
-  priceType: PriceType;
-  priceMinKopecks: number | null;
-  priceMaxKopecks: number | null;
-  durationMinMinutes: number | null;
-  durationMaxMinutes: number | null;
-  openingHours: string;
-  websiteUrl: string;
-  mapUrl: string;
-  ageLabel: string;
-  checkedAt: string;
   tagIds: string[];
   sources: ContentSourceInput[];
   media: RevisionMediaDto[];
 }
 
-/* §22 AdminPlaceDto. В утверждённом фиксе admin-collections нет cityId и createdAt,
-   поэтому эти поля необязательны для обоих видов. etag — непрозрачная строка. */
-export interface AdminPlaceDto {
+/* Административная строка подборки из существующего mock. */
+export interface AdminCatalogItem {
   id: string;
   slug: string;
   status: EntityStatus;
@@ -206,13 +189,20 @@ export interface AdminPlaceDto {
   cityId?: string;
   createdAt?: string | null;
 }
-export type AdminCollectionDto = AdminPlaceDto;
+/* §22 AdminPlaceDto. ETag объекта хранится в теле ответа. */
+export type AdminCollectionDto = AdminCatalogItem;
+export interface AdminPlaceDto extends AdminCatalogItem {
+  cityId: string;
+  createdAt: string;
+  latestRevisionId: string;
+  latestRevisionStatus: RevisionStatus;
+}
 
 /* §21 CreatePlaceRequest — вложенная ревизия */
 export interface CreatePlaceRequest {
   cityId: string;
   slug: string;
-  revision: Partial<PlaceRevisionInput>;
+  revision: Pick<PlaceRevisionInput, "name"> & Partial<Omit<PlaceRevisionInput, "name">>;
 }
 
 /* §27 CollectionRevisionDto */

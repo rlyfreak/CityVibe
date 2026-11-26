@@ -1,0 +1,211 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { test } from "node:test";
+import { createServer } from "vite";
+
+async function testServer(context, mode, fetchHandler) {
+  const previousMode = process.env.VITE_API_MODE;
+  const previousFetch = globalThis.fetch;
+  const previousStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  const values = new Map();
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    value: {
+      getItem: key => values.get(key) ?? null,
+      setItem: (key, value) => values.set(key, value),
+      removeItem: key => values.delete(key),
+    },
+  });
+  process.env.VITE_API_MODE = mode;
+  globalThis.fetch = fetchHandler;
+  context.after(() => {
+    if (previousMode === undefined) delete process.env.VITE_API_MODE;
+    else process.env.VITE_API_MODE = previousMode;
+    globalThis.fetch = previousFetch;
+    if (previousStorage) Object.defineProperty(globalThis, "localStorage", previousStorage);
+    else delete globalThis.localStorage;
+  });
+  const server = await createServer({
+    configFile: false,
+    server: { middlewareMode: true, hmr: false, watch: null },
+  });
+  context.after(() => server.close());
+  return server;
+}
+
+async function fixtureFetch(path) {
+  assert.match(path, /^\/fixtures\/[a-z0-9-]+\.json$/);
+  try {
+    return Response.json(JSON.parse(await readFile(new URL(`../public${path}`, import.meta.url), "utf8")));
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+    return new Response(null, {status: 404});
+  }
+}
+
+const rejects = (promise, status, code) =>
+  assert.rejects(promise, error => error.status === status && error.code === code);
+
+test("form writes the full draft, nulls and UTC dates without server-owned fields", async context => {
+  const server = await testServer(context, "mock", fixtureFetch);
+  const { placeForm, placePayload, validateDraft } = await server.ssrLoadModule("/src/pages/admin/placeForm.ts");
+  const form = { ...placeForm(), slug: "manual-smoke", name: "  Draft  ", websiteUrl: " " };
+  assert.deepEqual(validateDraft(form, true), {});
+  const minimum = {
+    name: "Draft", description: null, categoryId: null, address: null,
+    priceType: "UNKNOWN", priceMinKopecks: null, priceMaxKopecks: null,
+    durationMinMinutes: null, durationMaxMinutes: null, openingHours: null,
+    websiteUrl: null, mapUrl: null, ageLabel: null, checkedAt: null,
+    tagIds: [], sources: [], media: [],
+  };
+  assert.deepEqual(placePayload(form), minimum);
+  assert.equal(validateDraft({ ...form, name: " " }, true).name, "Обязательное поле");
+  assert.ok(validateDraft({ ...form, durationMinMinutes: 1.5, durationMaxMinutes: 10 }, false).duration);
+  assert.ok(validateDraft({ ...form, priceType: "FIXED", priceMinKopecks: Infinity }, false).price);
+
+  const loaded = placeForm({
+    ...minimum,
+    categoryId: "50000000-0000-4000-8000-000000000001",
+    checkedAt: "2026-11-26T15:00:00+03:00",
+    priceType: "FIXED", priceMinKopecks: 1550, priceMaxKopecks: 1550,
+    sources: [
+      { id: "server-id", sourceUrl: "https://example.com", sourceType: "official",
+        checkedAt: "2026-11-24T10:15:00.123456+00:00", evidenceNote: null },
+      { id: "server-id-2", sourceUrl: "https://example.org", sourceType: "other",
+        checkedAt: "2026-11-25T11:33:00+03:00", evidenceNote: "Note" },
+    ],
+  });
+  const saved = placePayload(loaded);
+  assert.equal(saved.checkedAt, "2026-11-26T12:00:00.000Z");
+  assert.equal(saved.sources[0].checkedAt, "2026-11-24T10:15:00.123456Z");
+  assert.equal(saved.sources[1].checkedAt, "2026-11-25T08:33:00.000Z");
+  assert.equal(saved.priceMinKopecks, 1550);
+  assert.equal(saved.categoryId, loaded.categoryId);
+  assert.ok(saved.sources.every(source => !("id" in source)));
+});
+
+test("role matrix keeps Editor, Moderator and Admin distinct, including combined roles", async context => {
+  const server = await testServer(context, "mock", fixtureFetch);
+  const { can, availableActions } = await server.ssrLoadModule("/src/shared/api/permissions.ts");
+  const sample = (...roles) => ({ id: "author", username: "example", roles });
+  const editor = sample("Editor");
+  const moderator = sample("Moderator");
+  const admin = sample("Admin");
+  assert.deepEqual([editor, moderator, admin].map(can.author), [true, false, false]);
+  assert.deepEqual([editor, moderator, admin].map(can.queue), [false, true, false]);
+  assert.deepEqual([editor, moderator, admin].map(can.suspend), [false, true, true]);
+  assert.deepEqual([editor, moderator, admin].map(can.restore), [false, true, false]);
+  assert.deepEqual([editor, moderator, admin].map(can.audit), [false, true, true]);
+  assert.deepEqual(availableActions("DRAFT", editor, true), ["submit"]);
+  assert.deepEqual(availableActions("DRAFT", sample("Editor", "Admin"), false), []);
+  assert.equal(can.editDraft(sample("Editor", "Moderator"), "other"), false);
+  assert.deepEqual(availableActions("UNDER_REVIEW", moderator, false), ["approve", "needs-info", "reject"]);
+  assert.deepEqual(availableActions("UNDER_REVIEW", sample("Editor", "Moderator"), true), ["needs-info", "reject"]);
+  assert.deepEqual(availableActions("APPROVED", admin, false), []);
+  assert.deepEqual(availableActions("APPROVED", sample("Editor", "Moderator"), true), []);
+  assert.equal(can.restore(sample("Editor", "Moderator"), "author"), false);
+});
+
+test("mock create, full edit, fork, stale ETags, visibility and direct RBAC", async context => {
+  const server = await testServer(context, "mock", fixtureFetch);
+  const { api } = await server.ssrLoadModule("/src/shared/api/client.ts");
+  const { handleMock } = await server.ssrLoadModule("/src/shared/api/mock/server.ts");
+  const { loadDb, saveDb } = await server.ssrLoadModule("/src/shared/api/mock/db.ts");
+  const { placeForm, placePayload } = await server.ssrLoadModule("/src/pages/admin/placeForm.ts");
+  const { city } = await api.config();
+  const input = { cityId: city.id, slug: "mock-test-be03", revision: { name: "Minimal draft" } };
+  await rejects(api.createPlace(input), 401, "AUTH_REQUIRED");
+  await api.login("demo-editor", "demo-editor");
+  const created = await api.createPlace(input);
+  const place = created.data;
+  assert.notEqual(place.id, place.latestRevisionId);
+  assert.equal(place.latestRevisionStatus, "DRAFT");
+  assert.equal(place.publishedRevisionId, null);
+  assert.equal(created.etag, null);
+  await rejects(api.createPlace(input), 409, "SLUG_CONFLICT");
+  await rejects(api.place(input.slug), 404, "NOT_FOUND");
+  assert.ok(!(await api.places(new URLSearchParams({ q: "Minimal draft" }))).items.some(x => x.slug === input.slug));
+
+  const initial = await api.getPlaceRevision(place.latestRevisionId);
+  assert.equal(initial.data.placeId, place.id);
+  assert.equal(initial.data.categoryId, null);
+  assert.match(initial.etag, /^".+"$/);
+  const body = placePayload({ ...placeForm(initial.data), name: "Edited draft" });
+  const revisionUrl = `/admin/place-revisions/${initial.data.id}`;
+  const csrf = await handleMock({ method: "GET", path: "/admin/auth/csrf", headers: {}, query: new URLSearchParams() });
+  const put = (value, headers = {}) => handleMock({
+    method: "PUT", path: revisionUrl, query: new URLSearchParams(), body: value, headers,
+  });
+  assert.equal((await put(body, { "if-match": initial.etag })).body.code, "CSRF_INVALID");
+  assert.equal((await put(body, { "x-csrf-token": csrf.body.requestToken })).body.code, "PRECONDITION_REQUIRED");
+  await rejects(api.putPlaceRevision(initial.data.id, { name: "Partial" }, initial.etag), 400, "VALIDATION_ERROR");
+  await rejects(api.putPlaceRevision(initial.data.id, { ...body, websiteUrl: "" }, initial.etag), 400, "VALIDATION_ERROR");
+  const saved = await api.putPlaceRevision(initial.data.id, body, initial.etag);
+  assert.notEqual(saved.etag, initial.etag);
+  await rejects(api.putPlaceRevision(initial.data.id, { ...body, name: "Stale" }, initial.etag), 412, "VERSION_CONFLICT");
+  const fork = await api.newRevision("places", place.id, initial.data.id, place.etag);
+  assert.equal(fork.data.revisionNo, 2);
+  assert.equal(fork.data.name, "Edited draft");
+  assert.notEqual(fork.etag, saved.etag);
+  await rejects(api.newRevision("places", place.id, initial.data.id, place.etag), 412, "VERSION_CONFLICT");
+  assert.equal((await api.getPlaceRevision(initial.data.id)).data.name, "Edited draft");
+
+  const db = await loadDb();
+  const otherEditor = "other-editor";
+  db.users.push({ id: crypto.randomUUID(), username: otherEditor, displayName: "Другой редактор", password: otherEditor, roles: ["Editor"] });
+  saveDb(db);
+  for (const username of ["demo-moderator", "demo-admin", otherEditor]) {
+    await api.logout();
+    await api.login(username, username);
+    assert.equal((await api.getPlaceRevision(initial.data.id)).etag, saved.etag);
+    await rejects(api.putPlaceRevision(initial.data.id, body, saved.etag), 403, "ACCESS_DENIED");
+    if (username !== otherEditor) {
+      await rejects(api.createPlace({ ...input, slug: `denied-${username}` }), 403, "ACCESS_DENIED");
+      await rejects(api.newRevision("places", place.id, initial.data.id, place.etag), 403, "ACCESS_DENIED");
+    }
+  }
+});
+
+test("live transport preserves the form ETag and never replays failed writes", async context => {
+  const calls = [];
+  const outcomes = [
+    [403, "CSRF_INVALID"],
+    [409, "INVALID_TRANSITION"],
+    [412, "VERSION_CONFLICT"],
+    [428, "PRECONDITION_REQUIRED"],
+    [429, "RATE_LIMIT_EXCEEDED"],
+    [401, "AUTH_REQUIRED"],
+  ];
+  const server = await testServer(context, "live", async (url, request) => {
+    calls.push({ url, ...request });
+    if (url.endsWith("/csrf")) return Response.json({ requestToken: `csrf-${calls.length}` });
+    assert.equal(request.method, "PUT");
+    const [status, code] = outcomes.shift();
+    return Response.json({ status, code, title: code, traceId: "fixture" }, {
+      status,
+      headers: { "Content-Type": "application/problem+json", "Retry-After": "17" },
+    });
+  });
+  const { api } = await server.ssrLoadModule("/src/shared/api/client.ts");
+  const { placePayload, placeForm } = await server.ssrLoadModule("/src/pages/admin/placeForm.ts");
+  const payload = placePayload({ ...placeForm(), name: "Draft" });
+  const codes = [...outcomes];
+  for (const [status, code] of codes) {
+    await assert.rejects(api.putPlaceRevision("id", payload, '"form-etag"'), error => {
+      assert.equal(error.status, status);
+      assert.equal(error.code, code);
+      if (status === 429) assert.match(error.userMessage, /17 сек/);
+      return true;
+    });
+  }
+  const writes = calls.filter(request => request.method === "PUT");
+  assert.equal(writes.length, codes.length);
+  assert.equal(calls.length, codes.length + 2);
+  for (const request of writes) {
+    assert.equal(request.credentials, "include");
+    assert.equal(request.headers["if-match"], '"form-etag"');
+    assert.equal(request.url, "/api/v1/admin/place-revisions/id");
+    assert.deepEqual(JSON.parse(request.body), payload);
+  }
+  assert.notEqual(writes[0].headers["x-csrf-token"], writes[1].headers["x-csrf-token"]);
+});

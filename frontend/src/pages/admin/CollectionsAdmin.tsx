@@ -38,7 +38,7 @@ import {
 } from "../../shared/ui/bits";
 import { useToast } from "../../shared/ui/Toasts";
 import type {
-  AdminPlaceDto,
+  AdminCollectionDto,
   CollectionRevisionDto,
   CollectionRevisionInput,
   CollectionItemDto,
@@ -53,7 +53,7 @@ export function CollectionsAdmin() {
   const [q, setQ] = useState("");
   const [debounced, setDebounced] = useState("");
   const [action, setAction] = useState<{
-    row: AdminPlaceDto;
+    row: AdminCollectionDto;
     title: string;
     kind: "suspend" | "restore" | "archive" | "unarchive";
   } | null>(null);
@@ -79,7 +79,7 @@ export function CollectionsAdmin() {
 
   const run = async (
     target: {
-      row: AdminPlaceDto;
+      row: AdminCollectionDto;
       kind: "suspend" | "restore" | "archive" | "unarchive";
     },
     reason: string,
@@ -232,7 +232,7 @@ export function CollectionsAdmin() {
                     <Icon name="eye-off" size={15} />
                   </button>
                 )}
-                {can.restore(me) && row.status === "SUSPENDED" && (
+                {can.restore(me, rev?.authorId) && rev && row.status === "SUSPENDED" && (
                   <button
                     className="adm-icon-btn"
                     title="Вернуть"
@@ -345,8 +345,9 @@ export function CollectionEditor({ create = false }: { create?: boolean }) {
   const [addId, setAddId] = useState("");
   const [restoreOpen, setRestoreOpen] = useState(false);
 
+  const [snapshot, setSnapshot] = useState<{ id: string; etag: string | null }>();
   useEffect(() => {
-    if (!rev) return;
+    if (!rev || (dirty && snapshot?.id === rev.id)) return;
     setForm({
       slug: entity.data?.slug ?? "",
       title: rev.title ?? "",
@@ -354,8 +355,9 @@ export function CollectionEditor({ create = false }: { create?: boolean }) {
       items: [...rev.items].sort((a, b) => a.position - b.position),
       media: rev.media ?? [],
     });
+    setSnapshot({ id: rev.id, etag: r.etag });
     setDirty(false);
-  }, [rev?.id, r.etag, entity.data?.slug]);
+  }, [rev, r.etag, entity.data?.slug, dirty, snapshot?.id]);
 
   const byId = useMemo(
     () => new Map(placeHydrated.map((h) => [h.row.id, h])),
@@ -363,7 +365,7 @@ export function CollectionEditor({ create = false }: { create?: boolean }) {
   );
   const isAuthor = !!rev && !!me && rev.authorId === me.id;
   const canEdit =
-    can.author(me) && (create || (rev?.status === "DRAFT" && isAuthor));
+    create ? can.author(me) : rev?.status === "DRAFT" && can.editDraft(me, rev.authorId);
   const readOnly = !canEdit;
   const set = (p: Partial<CollectionRevisionInput & { slug: string }>) => {
     setForm((f) => ({ ...f, ...p }));
@@ -438,7 +440,7 @@ export function CollectionEditor({ create = false }: { create?: boolean }) {
         nav(`/admin/revisions/collection/${res.data.id}`, { replace: true });
         return res;
       }
-      const res = await r.save.mutateAsync(body);
+      const res = await r.save.mutateAsync({ body, etag: snapshot?.etag ?? null });
       setDirty(false);
       toast.push("success", "Черновик сохранён", `Новый ETag ${res.etag}`);
       return { data: res.data as CollectionRevisionDto, etag: res.etag };
@@ -462,7 +464,7 @@ export function CollectionEditor({ create = false }: { create?: boolean }) {
     try {
       await r.act.mutateAsync({
         action: "submit",
-        etag: saved?.etag ?? r.etag ?? undefined,
+        etag: saved?.etag ?? snapshot?.etag ?? null,
       });
       toast.push("success", "Отправлено на модерацию");
     } catch (e) {
@@ -496,7 +498,7 @@ export function CollectionEditor({ create = false }: { create?: boolean }) {
     return <ErrorCard error={r.query.error} onRetry={() => r.reload()} />;
   const busy = r.busy || creating;
   const canRestore =
-    can.restore(me) &&
+    can.restore(me, rev?.authorId) &&
     entity.data?.status === "SUSPENDED" &&
     rev?.status === "APPROVED";
 
@@ -523,8 +525,8 @@ export function CollectionEditor({ create = false }: { create?: boolean }) {
       </div>
       <ConflictBanner
         kind={r.conflict}
-        onReload={() => r.reload()}
-        onNewVersion={createRevision}
+        onReload={async () => { if ((await r.reload()).isSuccess) setDirty(false); }}
+        onNewVersion={can.author(me) ? createRevision : undefined}
       />
       {readOnly && !create && (
         <div className="adm-banner info">
@@ -709,7 +711,7 @@ export function CollectionEditor({ create = false }: { create?: boolean }) {
                 onAction={async (action, reason) => {
                   if (action === "submit") return submit();
                   try {
-                    await r.act.mutateAsync({ action, reason });
+                    await r.act.mutateAsync({ action, reason, etag: snapshot?.etag ?? null });
                     toast.push("success", "Решение применено");
                   } catch (e) {
                     toast.push(

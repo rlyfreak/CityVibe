@@ -25,6 +25,7 @@
      подборки назначает сервер и сохраняет при правках.
    ============================================================ */
 import type { ApiProblem, RevisionStatus, Role } from "../types";
+import { can } from "../permissions";
 import { ERR } from "../types";
 import { getProblemTemplate, getProblemContentType } from "../fixtures";
 import {
@@ -60,11 +61,9 @@ export interface MockRes {
 
 /* ---------- Полномочия ---------- */
 const CONTENT_ROLES: Role[] = ["Editor", "Moderator", "Admin"];
-const QUEUE_ROLES: Role[] = ["Moderator", "Admin"];
-const AUDIT_ROLES: Role[] = ["Admin"];
+const QUEUE_ROLES: Role[] = ["Moderator"];
+const AUDIT_ROLES: Role[] = ["Moderator", "Admin"];
 const DELETE_ROLES: Role[] = ["Admin"];
-
-export const ENFORCE_AUTHOR_SEPARATION = false;
 
 const JSON_CT = { "Content-Type": "application/json" };
 const NO_STORE = { "Cache-Control": "no-store" };
@@ -181,24 +180,22 @@ function requireUser(db: Db, req: MockReq): User {
 function requireRole(user: User, ...roles: Role[]) {
   if (!user.roles.some((r) => roles.includes(r))) fail(403);
 }
-const isStaffLead = (u: User) =>
-  u.roles.includes("Admin") || u.roles.includes("Moderator");
+const csrfKey = (token: string) => `${readCookie(SESSION_COOKIE) ?? "anonymous"}:${token}`;
 
 function requireCsrf(db: Db, req: MockReq) {
   const token = req.headers["x-csrf-token"];
-  const expires = token ? db.csrf[token] : undefined;
+  const expires = token ? db.csrf[csrfKey(token)] : undefined;
   if (!expires || expires < Date.now())
     fail(403, ERR.CSRF, "CSRF-токен недействителен, получите новый");
+  return csrfKey(token);
 }
 
 /* ---------- ETag / If-Match ---------- */
-const etag = (version: number) => `"${version}"`;
-function checkIfMatch(req: MockReq, version: number) {
+const etag = ({ id, version }: { id: string; version: number }) => `"${id}:${version}"`;
+function checkIfMatch(req: MockReq, resource: { id: string; version: number }) {
   const header = req.headers["if-match"];
-  if (!header || !header.trim()) fail(428);
-  const list = header.split(",").map((s) => s.trim());
-  if (list.includes("*")) return;
-  if (!list.includes(etag(version))) fail(412);
+  if (header === undefined) fail(428);
+  if (header.trim() !== etag(resource)) fail(412);
 }
 
 /* ---------- Публичная видимость ---------- */
@@ -363,53 +360,75 @@ function paginate<T>(items: T[], q: URLSearchParams) {
 }
 
 /* ---------- Валидация ---------- */
-const MAX_KOPECKS = Number.MAX_SAFE_INTEGER;
-function validatePlaceDraft(b: any) {
+const placeDraftFields = [
+  "name", "description", "categoryId", "address", "priceType",
+  "priceMinKopecks", "priceMaxKopecks", "durationMinMinutes", "durationMaxMinutes",
+  "openingHours", "websiteUrl", "mapUrl", "ageLabel", "checkedAt", "tagIds", "sources", "media",
+];
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+const isHttps = (value: unknown) =>
+  typeof value === "string" && /^https:\/\/[^/\s\\]/.test(value) &&
+  !/[\s\\]/.test(value) && URL.canParse(value);
+const isTimestamp = (value: unknown) =>
+  typeof value === "string" && /T.*(?:Z|[+-]\d{2}:\d{2})$/i.test(value) && Number.isFinite(Date.parse(value));
+
+function validatePlaceDraft(body: unknown, db: Db, full = false) {
+  if (!isObject(body)) fail(400);
   const errors: Record<string, string[]> = {};
-  const length = (key: string, value: any, max: number) => {
-    if (typeof value === "string" && value.length > max)
-      errors[key] = [`Максимум ${max} символов`];
-  };
-  length("name", b.name, 150);
-  length("address", b.address, 300);
-  length("description", b.description, 2000);
+  const invalid = (key: string) => { errors[key] = ["Некорректное значение"]; };
+  for (const key of Object.keys(body)) if (!placeDraftFields.includes(key)) invalid(key);
+  if (full) for (const key of placeDraftFields) {
+    if (!Object.prototype.hasOwnProperty.call(body, key)) invalid(key);
+  }
+
+  const validText = (value: unknown, max: number): value is string =>
+    typeof value === "string" && !value.includes("\0") && Array.from(value).length <= max;
+  if (!validText(body.name, 150) || !body.name.length) invalid("name");
+  for (const [key, max] of Object.entries({ description: 2000, address: 300, openingHours: 500, ageLabel: 10 })) {
+    if (body[key] != null && !validText(body[key], max)) invalid(key);
+  }
+  if (body.categoryId != null && !db.categories.some(category => category.id === body.categoryId))
+    invalid("categoryId");
   for (const key of ["websiteUrl", "mapUrl"]) {
-    if (b[key] && !/^https:\/\//.test(b[key]))
-      errors[key] = ["Только HTTPS-ссылки"];
+    if (body[key] != null && !isHttps(body[key])) invalid(key);
   }
-  if (Array.isArray(b.sources)) {
-    b.sources.forEach((s: any, i: number) => {
-      if (s?.sourceUrl && !/^https:\/\//.test(s.sourceUrl))
-        errors[`sources[${i}].sourceUrl`] = ["Только HTTPS-ссылки"];
-    });
-  }
-  const type = b.priceType;
-  const min = b.priceMinKopecks;
-  const max = b.priceMaxKopecks;
-  const validNumber = (v: any) =>
-    v == null || (Number.isInteger(v) && v >= 0 && v <= MAX_KOPECKS);
-  if (!validNumber(min) || !validNumber(max))
-    errors.price = ["Некорректная сумма"];
-  else if (type === "FREE" && !(min === 0 && max === 0))
-    errors.price = ["FREE: 0 / 0"];
-  else if (type === "FIXED" && min != null && min !== max)
-    errors.price = ["FIXED: min = max"];
-  else if (type === "RANGE" && min != null && max != null && min > max)
-    errors.price = ["RANGE: min ≤ max"];
-  else if (type === "FROM" && max != null)
-    errors.price = ["FROM: max должен быть null"];
-  else if (type === "UNKNOWN" && (min != null || max != null))
-    errors.price = ["UNKNOWN: обе границы null"];
+  if (body.checkedAt != null && !isTimestamp(body.checkedAt)) invalid("checkedAt");
 
-  const dmin = b.durationMinMinutes;
-  const dmax = b.durationMaxMinutes;
-  if ((dmin == null) !== (dmax == null))
-    errors.duration = ["Обе границы или обе null"];
-  else if (dmin != null && (dmin <= 0 || dmin > dmax))
-    errors.duration = ["0 < min ≤ max"];
+  const type = body.priceType === undefined ? "UNKNOWN" : body.priceType;
+  const min = body.priceMinKopecks ?? null;
+  const max = body.priceMaxKopecks ?? null;
+  const money = (value: unknown) => value === null ||
+    (typeof value === "number" && Number.isSafeInteger(value) && value >= 0);
+  if (!money(min) || !money(max) || !(
+    (type === "FREE" && min === 0 && max === 0) ||
+    (type === "FIXED" && min !== null && min === max) ||
+    (type === "RANGE" && typeof min === "number" && typeof max === "number" && min <= max) ||
+    (type === "FROM" && min !== null && max === null) ||
+    (type === "UNKNOWN" && min === null && max === null)
+  )) invalid("priceType");
 
-  if (Array.isArray(b.media) && b.media.length > 6)
-    errors.media = ["Не больше 6 изображений"];
+  const dmin = body.durationMinMinutes;
+  const dmax = body.durationMaxMinutes;
+  if ((dmin != null || dmax != null) &&
+      !(typeof dmin === "number" && typeof dmax === "number" &&
+        Number.isInteger(dmin) && Number.isInteger(dmax) && dmin > 0 && dmin <= dmax && dmax <= 2147483647))
+    invalid("durationMinMinutes");
+
+  const tagIds = body.tagIds;
+  if (tagIds !== undefined && (!Array.isArray(tagIds) || new Set(tagIds).size !== tagIds.length ||
+    tagIds.some(id => !db.tags.some(tag => tag.id === id)))) invalid("tagIds");
+  const sources = body.sources;
+  if (sources !== undefined && !Array.isArray(sources)) invalid("sources");
+  if (Array.isArray(sources)) sources.forEach((source: unknown, index) => {
+    const fields = ["sourceUrl", "sourceType", "checkedAt", "evidenceNote"];
+    if (!isObject(source) || Object.keys(source).some(key => !fields.includes(key)) ||
+        !isHttps(source.sourceUrl) || !validText(source.sourceType, 50) || !isTimestamp(source.checkedAt) ||
+        (source.evidenceNote != null && !validText(source.evidenceNote, 2000))) invalid(`sources[${index}]`);
+  });
+  const media = body.media;
+  if (media !== undefined && (!Array.isArray(media) || media.length)) invalid("media");
+
   if (Object.keys(errors).length) fail(400, ERR.VALIDATION, undefined, errors);
 }
 function validatePlaceForSubmit(r: PlaceRev) {
@@ -476,7 +495,6 @@ const KINDS = {
     entities: (db: Db) => db.places,
     revisions: (db: Db) => db.placeRevisions as BaseRev[],
     title: (r: BaseRev) => (r as PlaceRev).name || "Без названия",
-    validateDraft: validatePlaceDraft,
     validateSubmit: (r: BaseRev) => validatePlaceForSubmit(r as PlaceRev),
     resolveCheckedAt: (body: any, _existing: BaseRev | null) =>
       body?.checkedAt || null,
@@ -489,9 +507,9 @@ const KINDS = {
         status: p.status,
         authorId: p.authorId,
         name: p.name,
-        description: p.description,
-        categoryId: p.categoryId,
-        address: p.address,
+        description: p.description || null,
+        categoryId: p.categoryId || null,
+        address: p.address || null,
         priceType: p.priceType,
         priceMinKopecks: p.priceMinKopecks,
         priceMaxKopecks: p.priceMaxKopecks,
@@ -533,11 +551,11 @@ const KINDS = {
             altText: m.altText ?? "",
           })),
         sources: (b.sources ?? []).map((s: any) => ({
-          id: s.id ?? uid(),
+          id: uid(),
           sourceUrl: s.sourceUrl ?? "",
           sourceType: s.sourceType ?? "official",
           checkedAt: s.checkedAt ?? b.checkedAt ?? "",
-          evidenceNote: s.evidenceNote ?? "",
+          evidenceNote: s.evidenceNote ?? null,
         })),
       });
     },
@@ -564,7 +582,6 @@ const KINDS = {
     entities: (db: Db) => db.collections,
     revisions: (db: Db) => db.collectionRevisions as BaseRev[],
     title: (r: BaseRev) => (r as CollRev).title || "Без названия",
-    validateDraft: validateCollectionDraft,
     validateSubmit: (r: BaseRev) => validateCollectionForSubmit(r as CollRev),
     resolveCheckedAt: (_body: any, existing: BaseRev | null) =>
       existing?.checkedAt ?? new Date().toISOString(),
@@ -624,7 +641,7 @@ const adminEntityDto = (e: Entity, revisions: BaseRev[]) => {
     latestRevisionId: latest?.id ?? null,
     latestRevisionStatus: latest?.status ?? null,
     createdAt: e.createdAt,
-    etag: etag(e.version),
+    etag: etag(e),
   };
 };
 
@@ -821,12 +838,12 @@ export async function handleMock(req: MockReq): Promise<MockRes> {
     if (seg[0] === "admin" && seg[1] === "auth") {
       if (method === "GET" && seg[2] === "csrf") {
         const token = uid();
-        db.csrf[token] = Date.now() + 12 * 3600_000;
+        db.csrf[csrfKey(token)] = Date.now() + 12 * 3600_000;
         saveDb(db);
         return ok({ requestToken: token });
       }
       if (method === "POST" && seg[2] === "login") {
-        requireCsrf(db, req);
+        const csrf = requireCsrf(db, req);
         const { username, password } = req.body ?? {};
         const key = String(username ?? "");
         const attempts = (db.loginAttempts[key] ?? []).filter(
@@ -850,7 +867,7 @@ export async function handleMock(req: MockReq): Promise<MockRes> {
 
         const sid = uid();
         db.sessions[sid] = { userId: user.id, createdAt: Date.now() };
-        db.csrf = {};
+        delete db.csrf[csrf];
         writeCookie(SESSION_COOKIE, sid);
         db.audit.unshift(
           mkAudit(
@@ -869,10 +886,10 @@ export async function handleMock(req: MockReq): Promise<MockRes> {
       }
       if (method === "POST" && seg[2] === "logout") {
         const user = requireUser(db, req);
-        requireCsrf(db, req);
+        const csrf = requireCsrf(db, req);
         const sid = readCookie(SESSION_COOKIE);
         if (sid) delete db.sessions[sid];
-        db.csrf = {};
+        delete db.csrf[csrf];
         writeCookie(SESSION_COOKIE, null);
         db.audit.unshift(
           mkAudit(
@@ -998,11 +1015,17 @@ export async function handleMock(req: MockReq): Promise<MockRes> {
 
       if (method === "POST" && !seg[2]) {
         const user = requireUser(db, req);
-        requireRole(user, ...CONTENT_ROLES);
+        requireRole(user, "Editor");
         requireCsrf(db, req);
         const body = req.body ?? {};
+        if (kind === "place") {
+          if (Object.keys(body).some(key => !["cityId", "slug", "revision"].includes(key)) ||
+              body.cityId !== db.city.id || typeof body.slug !== "string" || body.slug.length > 100 ||
+              !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(body.slug)) fail(400);
+          validatePlaceDraft(body.revision, db);
+        }
         const errors: Record<string, string[]> = {};
-        if (!/^[a-z0-9-]{3,60}$/.test(body.slug ?? ""))
+        if (kind === "collection" && !/^[a-z0-9-]{3,60}$/.test(body.slug ?? ""))
           errors.slug = ["3–60 символов: a-z, 0-9, дефис"];
         else if (
           K.entities(db).some(
@@ -1013,7 +1036,7 @@ export async function handleMock(req: MockReq): Promise<MockRes> {
           errors.slug = ["Slug уже занят"];
         if (Object.keys(errors).length)
           fail(409, ERR.SLUG, "Slug conflict", errors);
-        K.validateDraft(body.revision ?? {});
+        if (kind === "collection") validateCollectionDraft(body.revision ?? {});
 
         const timestamp = new Date().toISOString();
         const entity: Entity = {
@@ -1055,20 +1078,21 @@ export async function handleMock(req: MockReq): Promise<MockRes> {
           ),
         );
         saveDb(db);
-        return created(K.dto(db, rev), {
-          Location: `/api/v1/admin/${seg[1].slice(0, -1)}-revisions/${rev.id}`,
-          ETag: etag(rev.version),
-        });
+        const location = `/api/v1/admin/${kind}-revisions/${rev.id}`;
+        return kind === "place"
+          ? created(adminEntityDto(entity, [rev]), { Location: location })
+          : created(K.dto(db, rev), { Location: location, ETag: etag(rev) });
       }
 
       if (method === "POST" && seg[3] === "revisions") {
         const user = requireUser(db, req);
-        requireRole(user, ...CONTENT_ROLES);
+        requireRole(user, "Editor");
         requireCsrf(db, req);
         const entity =
           K.entities(db).find((x) => x.id === seg[2]) ??
           fail(404, ERR.NOT_FOUND, "Объект недоступен");
-        checkIfMatch(req, entity.version);
+        checkIfMatch(req, entity);
+        if (kind === "place" && (!isObject(req.body) || Object.keys(req.body).length !== 1)) fail(400);
         const revisions = K.revisions(db).filter(
           (r) => r.entityId === entity.id,
         );
@@ -1104,6 +1128,11 @@ export async function handleMock(req: MockReq): Promise<MockRes> {
         if (kind === "collection") {
           rev.checkedAt = timestamp;
           rev.reviewDueAt = dueFrom(timestamp);
+        } else {
+          const place = rev as PlaceRev;
+          place.sources = place.sources.map(source => ({ ...source, id: uid() }));
+          place.media = [];
+          place.reviewDueAt = dueFrom(place.checkedAt);
         }
         K.revisions(db).push(rev);
         entity.version++;
@@ -1120,17 +1149,20 @@ export async function handleMock(req: MockReq): Promise<MockRes> {
           ),
         );
         saveDb(db);
-        return created(K.dto(db, rev), { ETag: etag(rev.version) });
+        return created(K.dto(db, rev), {
+          ETag: etag(rev),
+          Location: `/api/v1/admin/${kind}-revisions/${rev.id}`,
+        });
       }
 
       if (method === "POST" && (seg[3] === "suspend" || seg[3] === "restore")) {
         const user = requireUser(db, req);
-        requireRole(user, ...CONTENT_ROLES);
+        if (!(seg[3] === "suspend" ? can.suspend(user) : can.restore(user))) fail(403);
         requireCsrf(db, req);
         const entity =
           K.entities(db).find((x) => x.id === seg[2]) ??
           fail(404, ERR.NOT_FOUND, "Объект недоступен");
-        checkIfMatch(req, entity.version);
+        checkIfMatch(req, entity);
         const reason = (req.body?.reason ?? "").trim();
         if (!reason)
           fail(400, ERR.VALIDATION, undefined, {
@@ -1164,7 +1196,7 @@ export async function handleMock(req: MockReq): Promise<MockRes> {
               revisionId: ["Укажите одобренную ревизию этого объекта"],
             });
           if (target.status !== "APPROVED") fail(409);
-          if (ENFORCE_AUTHOR_SEPARATION && target.authorId === user.id)
+          if (!can.restore(user, target.authorId))
             fail(403);
           if (!freshnessOk(target))
             fail(
@@ -1177,7 +1209,7 @@ export async function handleMock(req: MockReq): Promise<MockRes> {
         }
         saveDb(db);
         return ok(adminEntityDto(entity, revisions), {
-          ETag: etag(entity.version),
+          ETag: etag(entity),
         });
       }
 
@@ -1191,7 +1223,7 @@ export async function handleMock(req: MockReq): Promise<MockRes> {
         const entity =
           K.entities(db).find((x) => x.id === seg[2]) ??
           fail(404, ERR.NOT_FOUND, "Объект недоступен");
-        checkIfMatch(req, entity.version);
+        checkIfMatch(req, entity);
         const reason = (req.body?.reason ?? "").trim();
         if (!reason)
           fail(400, ERR.VALIDATION, undefined, {
@@ -1218,7 +1250,7 @@ export async function handleMock(req: MockReq): Promise<MockRes> {
         );
         saveDb(db);
         return ok(adminEntityDto(entity, K.revisions(db)), {
-          ETag: etag(entity.version),
+          ETag: etag(entity),
         });
       }
     }
@@ -1232,18 +1264,19 @@ export async function handleMock(req: MockReq): Promise<MockRes> {
       if (method === "GET" && seg[2] && !seg[3]) {
         requireUser(db, req);
         if (!rev) fail(404, ERR.NOT_FOUND, "Объект недоступен");
-        return ok(K.dto(db, rev), { ETag: etag(rev.version) });
+        return ok(K.dto(db, rev), { ETag: etag(rev) });
       }
 
       if (method === "PUT" && seg[2] && !seg[3]) {
         const user = requireUser(db, req);
-        requireRole(user, ...CONTENT_ROLES);
+        requireRole(user, "Editor");
         requireCsrf(db, req);
         if (!rev) fail(404, ERR.NOT_FOUND, "Объект недоступен");
-        checkIfMatch(req, rev.version);
+        if (!can.editDraft(user, rev.authorId)) fail(403);
+        checkIfMatch(req, rev);
         if (rev.status !== "DRAFT") fail(409);
-        if (rev.authorId !== user.id && !isStaffLead(user)) fail(403);
-        K.validateDraft(req.body ?? {});
+        if (kind === "place") validatePlaceDraft(req.body, db, true);
+        else validateCollectionDraft(req.body ?? {});
         K.apply(rev, req.body ?? {});
         rev.checkedAt = K.resolveCheckedAt(req.body ?? {}, rev);
         rev.reviewDueAt = dueFrom(rev.checkedAt);
@@ -1262,28 +1295,21 @@ export async function handleMock(req: MockReq): Promise<MockRes> {
           ),
         );
         saveDb(db);
-        return ok(K.dto(db, rev), { ETag: etag(rev.version) });
+        return ok(K.dto(db, rev), { ETag: etag(rev) });
       }
 
       if (method === "POST" && seg[3]) {
         const user = requireUser(db, req);
-        requireRole(user, ...CONTENT_ROLES);
-        requireCsrf(db, req);
-        const rule =
-          ACTIONS[seg[3]] ??
+        const action = seg[3];
+        const rule = ACTIONS[action] ??
           fail(400, ERR.VALIDATION, undefined, { action: ["Unknown action"] });
+        requireRole(user, rule.self ? "Editor" : "Moderator");
+        requireCsrf(db, req);
         if (!rev) fail(404, ERR.NOT_FOUND, "Объект недоступен");
-        checkIfMatch(req, rev.version);
+        if (rule.self && !can.submit(user, rev.authorId)) fail(403);
+        if ((action === "approve" || action === "publish") && rev.authorId === user.id) fail(403);
+        checkIfMatch(req, rev);
         if (rev.status !== rule.from) fail(409);
-
-        /* submit — автор или staff lead (Moderator/Admin) */
-        if (rule.self && rev.authorId !== user.id && !isStaffLead(user))
-          fail(403);
-
-        /* take/approve/reject/publish — только Moderator и Admin */
-        if (!rule.self && !isStaffLead(user)) fail(403);
-        if (!rule.self && ENFORCE_AUTHOR_SEPARATION && rev.authorId === user.id)
-          fail(403);
 
         const reason = (req.body?.reason ?? "").trim();
         if (rule.reason && !reason)
@@ -1321,7 +1347,7 @@ export async function handleMock(req: MockReq): Promise<MockRes> {
         }
         rev.updatedAt = new Date().toISOString();
         saveDb(db);
-        return ok(K.dto(db, rev), { ETag: etag(rev.version) });
+        return ok(K.dto(db, rev), { ETag: etag(rev) });
       }
     }
 
@@ -1411,4 +1437,3 @@ export async function handleMock(req: MockReq): Promise<MockRes> {
     throw error;
   }
 }
-

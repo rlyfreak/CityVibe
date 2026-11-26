@@ -12,8 +12,7 @@
      Ревизия и объект имеют разные версии — вызывающий код передаёт
      нужный ETag явно.
    • Ошибки разбираются по стабильному code, а не по тексту.
-   • Повтор запроса выполняется только при недействительном CSRF
-     (сервер отклоняет такой запрос до побочных эффектов).
+   • Изменяющие запросы отправляются один раз.
 
    Режимы: VITE_API_MODE=live — реальный backend (в dev запросы /api
    проксируются на localhost:5100); иначе — mock-сервер на fixtures.
@@ -49,6 +48,7 @@ const BASE = "/api/v1";
 
 /* Mock включён по умолчанию: fixtures лежат в public/fixtures */
 export const USE_MOCKS = (import.meta.env.VITE_API_MODE ?? "mock") !== "live";
+export const ADMIN_SESSION_EXPIRED = "cityvibe:admin-session-expired";
 
 /* ============================================================
    Ошибка API
@@ -59,7 +59,7 @@ export class ApiError extends Error {
   problem: ApiProblem;
   contentType: string | null;
 
-  constructor(problem: ApiProblem, contentType: string | null = null) {
+  constructor(problem: ApiProblem, contentType: string | null = null, readonly retryAfter: string | null = null) {
     super(problem.title);
     this.name = "ApiError";
     this.status = problem.status;
@@ -86,6 +86,20 @@ export class ApiError extends Error {
 
   /* Заголовок + первая ошибка поля: тост не остаётся пустым «Validation failed» */
   get userMessage(): string {
+    if (this.is(ERR.AUTH)) return "Сессия истекла. Войдите заново.";
+    if (this.is(ERR.ACCESS)) return "Недостаточно прав для этого действия.";
+    if (this.is(ERR.CSRF)) return "Проверка CSRF не прошла. Повторите действие вручную.";
+    if (this.is(ERR.SLUG)) return "Этот адрес уже используется.";
+    if (this.is(ERR.TRANSITION)) return "Действие недоступно в текущем статусе.";
+    if (this.is(ERR.VERSION, ERR.PRECONDITION)) return "Обновите данные с сервера перед сохранением.";
+    if (this.is(ERR.RATE)) {
+      const seconds = this.retryAfter && /^\d+$/.test(this.retryAfter)
+        ? Number(this.retryAfter)
+        : this.retryAfter && Math.max(0, Math.ceil((Date.parse(this.retryAfter) - Date.now()) / 1000));
+      return seconds && Number.isFinite(seconds)
+        ? `Слишком много запросов. Повторите через ${seconds} сек.`
+        : "Слишком много запросов. Подождите перед повтором.";
+    }
     const first = Object.values(this.fieldErrors())[0];
     return first ? `${this.problem.title}: ${first}` : this.problem.title;
   }
@@ -95,17 +109,32 @@ export class ApiError extends Error {
    CSRF-токен: только память вкладки (§16)
    ============================================================ */
 let requestToken: string | null = null;
+let pendingToken: Promise<string> | null = null;
 
 export const clearCsrf = () => {
   requestToken = null;
+  pendingToken = null;
 };
 
 async function ensureCsrf(): Promise<string> {
-  if (!requestToken) {
-    const res = await raw<{ requestToken: string }>("/admin/auth/csrf");
-    requestToken = res.data.requestToken;
+  if (requestToken) return requestToken;
+  if (pendingToken) return pendingToken;
+  const pending = raw<{ requestToken: string }>("/admin/auth/csrf")
+    .then(res => res.data.requestToken);
+  pendingToken = pending;
+  try {
+    const token = await pending;
+    if (pendingToken === pending) requestToken = token;
+    return token;
+  } finally {
+    if (pendingToken === pending) pendingToken = null;
   }
-  return requestToken;
+}
+
+function onUnauthorized(path: string) {
+  clearCsrf();
+  if (path.startsWith("/admin/") && path !== "/admin/auth/login" && path !== "/admin/auth/me")
+    globalThis.window?.dispatchEvent(new Event(ADMIN_SESSION_EXPIRED));
 }
 
 /* ============================================================
@@ -144,9 +173,9 @@ async function raw<T>(
       res.headers?.["Content-Type"] ?? res.headers?.["content-type"] ?? null;
     if (res.status === 204)
       return { data: undefined as T, etag: res.headers?.["ETag"] ?? null };
-    if (res.status === 401) requestToken = null;
+    if (res.status === 401) onUnauthorized(path);
     if (res.status >= 400)
-      throw new ApiError(res.body as ApiProblem, contentType);
+      throw new ApiError(res.body as ApiProblem, contentType, res.headers?.["Retry-After"] ?? null);
     return { data: res.body as T, etag: res.headers?.["ETag"] ?? null };
   }
 
@@ -168,7 +197,7 @@ async function raw<T>(
 
   const body = isApiContent ? await res.json().catch(() => null) : null;
 
-  if (res.status === 401) requestToken = null;
+  if (res.status === 401) onUnauthorized(path);
 
   /* Ответ не от API: прокси не настроен, backend лежит или путь неверный.
      Не подменяем это кодом SERVICE_UNAVAILABLE — причина другая. */
@@ -195,6 +224,7 @@ async function raw<T>(
         traceId: "",
       }) as ApiProblem,
       contentType,
+      res.headers.get("Retry-After"),
     );
   }
   return { data: body as T, etag: res.headers.get("ETag") };
@@ -203,41 +233,27 @@ async function raw<T>(
 const get = <T>(path: string, signal?: AbortSignal) =>
   raw<T>(path, { signal }).then((r) => r.data);
 
-/* Изменяющий запрос: CSRF + один повтор при недействительном токене.
-   Сервер отклоняет такой запрос до побочных эффектов, поэтому повтор безопасен.
-   If-Match передаётся без преобразований. */
+/* CSRF и If-Match передаются без преобразований. */
 async function mutate<T>(
   path: string,
   method: "POST" | "PUT" | "DELETE",
   body?: unknown,
   ifMatch?: string,
 ): Promise<{ data: T; etag: string | null }> {
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const token = await ensureCsrf();
-    try {
-      return await raw<T>(path, {
-        method,
-        body,
-        headers: {
-          "X-CSRF-TOKEN": token,
-          ...(ifMatch ? { "If-Match": ifMatch } : {}),
-        },
-      });
-    } catch (error) {
-      if (error instanceof ApiError && error.is(ERR.CSRF) && attempt === 0) {
-        requestToken = null;
-        continue;
-      }
-      throw error;
-    }
+  const token = await ensureCsrf();
+  try {
+    return await raw<T>(path, {
+      method,
+      body,
+      headers: {
+        "X-CSRF-TOKEN": token,
+        ...(ifMatch ? { "If-Match": ifMatch } : {}),
+      },
+    });
+  } catch (error) {
+    if (error instanceof ApiError && error.is(ERR.CSRF)) clearCsrf();
+    throw error;
   }
-  throw new ApiError({
-    type: "about:blank",
-    title: "CSRF",
-    status: 403,
-    code: ERR.CSRF,
-    traceId: "",
-  });
 }
 
 /* ============================================================
@@ -262,15 +278,14 @@ export const api = {
   me: (signal?: AbortSignal) => get<CurrentUserDto>("/admin/auth/me", signal),
 
   login: async (username: string, password: string) => {
-    requestToken = null; // перед входом токен всегда свежий
+    clearCsrf();
     const user = (
       await mutate<CurrentUserDto>("/admin/auth/login", "POST", {
         username,
         password,
       })
     ).data;
-    requestToken = null; // §16: после login токен получаем заново
-    await ensureCsrf();
+    clearCsrf(); // Следующая запись получит токен уже для новой сессии.
     return user;
   },
 
@@ -278,10 +293,7 @@ export const api = {
     try {
       await mutate<void>("/admin/auth/logout", "POST");
     } finally {
-      requestToken = null;
-      await ensureCsrf().catch(() => {
-        /* без сессии токен не критичен */
-      });
+      clearCsrf();
     }
   },
 
@@ -290,10 +302,10 @@ export const api = {
     kind: "places" | "collections",
     params: URLSearchParams,
     signal?: AbortSignal,
-  ) => get<PagedResponse<AdminPlaceDto>>(`/admin/${kind}?${params}`, signal),
+  ) => get<PagedResponse<AdminCollectionDto>>(`/admin/${kind}?${params}`, signal),
 
   createPlace: (body: CreatePlaceRequest) =>
-    mutate<PlaceRevisionDto>("/admin/places", "POST", body),
+    mutate<AdminPlaceDto>("/admin/places", "POST", body),
   createCollection: (body: CreateCollectionRequest) =>
     mutate<CollectionRevisionDto>("/admin/collections", "POST", body),
 

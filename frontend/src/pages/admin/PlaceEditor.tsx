@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { api, ApiError } from "../../shared/api/client";
+import { api, ApiError, USE_MOCKS } from "../../shared/api/client";
 import {
   useMe,
   useRevision,
@@ -14,6 +14,8 @@ import {
   actorLabel,
   can,
   invalidateAfter,
+  revisionQuery,
+  requireRevisionEtag,
 } from "../../shared/api/admin";
 import { useCategories, useTags, useConfig } from "../../shared/api/queries";
 import {
@@ -21,7 +23,7 @@ import {
   rubToKop,
   fmtDate,
   TAG_ICON,
-  shortId,
+
 } from "../../shared/lib";
 import { Icon } from "../../shared/ui/icons";
 import {
@@ -35,71 +37,12 @@ import { Field, ErrorCard, Spinner } from "../../shared/ui/bits";
 import { useToast } from "../../shared/ui/Toasts";
 import type {
   PlaceRevisionDto,
-  PlaceRevisionInput,
+
   PriceType,
 } from "../../shared/api/types";
-import { MediaManager } from "../../shared/ui/MediaManager";
+import { emptySource, placeForm, placePayload, validateDraft, type PlaceForm } from "./placeForm";
 
-const emptyForm = (): PlaceRevisionInput & { slug: string } => ({
-  slug: "",
-  name: "",
-  description: "",
-  categoryId: "",
-  address: "",
-  priceType: "UNKNOWN",
-  priceMinKopecks: null,
-  priceMaxKopecks: null,
-  durationMinMinutes: null,
-  durationMaxMinutes: null,
-  openingHours: "",
-  websiteUrl: "",
-  mapUrl: "",
-  ageLabel: "",
-  checkedAt: new Date().toISOString(),
-  tagIds: [],
-  media: [],
-  sources: [
-    {
-      sourceUrl: "",
-      sourceType: "official",
-      checkedAt: new Date().toISOString(),
-      evidenceNote: "",
-    },
-  ],
-});
-
-/* Черновик допускает пустые поля; строгую проверку делает сервер на submit */
-function validateDraft(
-  f: PlaceRevisionInput & { slug: string },
-  create: boolean,
-) {
-  const e: Record<string, string> = {};
-  if (create && !/^[a-z0-9-]{3,60}$/.test(f.slug))
-    e.slug = "3–60 символов: латиница, цифры, дефис";
-  if (f.name.length > 150) e.name = "До 150 символов";
-  if (f.address.length > 300) e.address = "До 300 символов";
-  if (f.description.length > 2000) e.description = "До 2000 символов";
-  if (f.websiteUrl && !/^https:\/\//.test(f.websiteUrl))
-    e.websiteUrl = "Только HTTPS";
-  if (f.mapUrl && !/^https:\/\//.test(f.mapUrl)) e.mapUrl = "Только HTTPS";
-  if (f.sources[0]?.sourceUrl && !/^https:\/\//.test(f.sources[0].sourceUrl))
-    e.sourceUrl = "Только HTTPS";
-  const { priceType: t, priceMinKopecks: min, priceMaxKopecks: max } = f;
-  if (t === "FIXED" && min != null && min !== max)
-    e.price = "FIXED: минимальная и максимальная цена совпадают";
-  if (t === "RANGE" && min != null && max != null && min > max)
-    e.price = "RANGE: 0 ≤ мин ≤ макс";
-  if ((f.durationMinMinutes == null) !== (f.durationMaxMinutes == null))
-    e.duration = "Обе границы или обе пустые";
-  else if (
-    f.durationMinMinutes != null &&
-    f.durationMaxMinutes != null &&
-    (f.durationMinMinutes <= 0 || f.durationMinMinutes > f.durationMaxMinutes)
-  )
-    e.duration = "0 < мин ≤ макс";
-  return e;
-}
-function missingForSubmit(f: PlaceRevisionInput) {
+function missingForSubmit(f: PlaceForm) {
   const m: string[] = [];
   if (!f.name.trim()) m.push("название");
   if (!f.address.trim()) m.push("адрес");
@@ -127,60 +70,37 @@ export default function PlaceEditor({ create = false }: { create?: boolean }) {
   /* Объект и его ETag берём из API, а не из кэша списка — работает и по прямой ссылке */
   const entity = useAdminEntity("place", rev?.placeId);
 
-  const [form, setForm] = useState(emptyForm());
+  const [form, setForm] = useState(placeForm);
   const [dirty, setDirty] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [creating, setCreating] = useState(false);
   const [restoreOpen, setRestoreOpen] = useState(false);
 
+  const [snapshot, setSnapshot] = useState<{ id: string; etag: string | null }>();
   useEffect(() => {
-    if (!rev) return;
-    setForm({
-      slug: entity.data?.slug ?? "",
-      name: rev.name ?? "",
-      description: rev.description ?? "",
-      categoryId: rev.categoryId ?? "",
-      address: rev.address ?? "",
-      priceType: rev.priceType ?? "UNKNOWN",
-      priceMinKopecks: rev.priceMinKopecks,
-      priceMaxKopecks: rev.priceMaxKopecks,
-      durationMinMinutes: rev.durationMinMinutes,
-      durationMaxMinutes: rev.durationMaxMinutes,
-      openingHours: rev.openingHours ?? "",
-      websiteUrl: rev.websiteUrl ?? "",
-      mapUrl: rev.mapUrl ?? "",
-      ageLabel: rev.ageLabel ?? "",
-      checkedAt: rev.checkedAt ?? new Date().toISOString(),
-      tagIds: rev.tagIds,
-      media: rev.media,
-      sources: rev.sources.length
-        ? rev.sources.map((s) => ({
-            sourceUrl: s.sourceUrl,
-            sourceType: s.sourceType,
-            checkedAt: s.checkedAt,
-            evidenceNote: s.evidenceNote,
-          }))
-        : emptyForm().sources,
-    });
+    if (!rev || (dirty && snapshot?.id === rev.id)) return;
+    setForm(placeForm(rev));
+    setSnapshot({ id: rev.id, etag: r.etag });
     setDirty(false);
-  }, [rev?.id, r.etag, entity.data?.slug]);
+  }, [rev, r.etag, dirty, snapshot?.id]);
 
-  useEffect(() => {
-    if (create && cats?.length && !form.categoryId)
-      setForm((f) => ({ ...f, categoryId: cats[0].id }));
-  }, [cats, create, form.categoryId]);
-
+  const reload = async () => {
+    const result = await r.reload();
+    if (result.isSuccess) setDirty(false);
+  };
   const isAuthor = !!rev && !!me && rev.authorId === me.id;
   const canEdit = create
     ? can.author(me)
     : rev?.status === "DRAFT" && can.editDraft(me, rev?.authorId);
   const readOnly = !canEdit;
-  const set = (p: Partial<PlaceRevisionInput & { slug: string }>) => {
+  const busy = r.busy || creating || newRev.isPending;
+  const set = (p: Partial<PlaceForm>) => {
+    if (readOnly || busy) return;
     setForm((f) => ({ ...f, ...p }));
     setDirty(true);
   };
-  const setSource = (p: Partial<PlaceRevisionInput["sources"][0]>) =>
-    set({ sources: [{ ...form.sources[0], ...p }, ...form.sources.slice(1)] });
+  const setSource = (p: Partial<PlaceForm["sources"][0]>) =>
+    set({ sources: [{ ...(form.sources[0] ?? emptySource()), ...p }, ...form.sources.slice(1)] });
 
   const setPriceType = (t: PriceType) => {
     if (t === "FREE")
@@ -203,10 +123,10 @@ export default function PlaceEditor({ create = false }: { create?: boolean }) {
         priceMaxKopecks: form.priceMaxKopecks ?? form.priceMinKopecks ?? 0,
       });
   };
-  const setMinRub = (v: number) =>
+  const setMinRub = (v: number | null) =>
     set({
-      priceMinKopecks: rubToKop(v),
-      ...(form.priceType === "FIXED" ? { priceMaxKopecks: rubToKop(v) } : {}),
+      priceMinKopecks: v === null ? null : rubToKop(v),
+      ...(form.priceType === "FIXED" ? { priceMaxKopecks: v === null ? null : rubToKop(v) } : {}),
     });
   const toggleTag = (id: string) =>
     set({
@@ -215,36 +135,10 @@ export default function PlaceEditor({ create = false }: { create?: boolean }) {
         : [...form.tagIds, id],
     });
 
-  const payload = (): PlaceRevisionInput => ({
-    name: form.name.trim(),
-    description: form.description.trim(),
-    categoryId: form.categoryId,
-    address: form.address.trim(),
-    priceType: form.priceType,
-    priceMinKopecks: form.priceMinKopecks,
-    priceMaxKopecks: form.priceMaxKopecks,
-    durationMinMinutes: form.durationMinMinutes,
-    durationMaxMinutes: form.durationMaxMinutes,
-    openingHours: form.openingHours.trim(),
-    websiteUrl: form.websiteUrl.trim(),
-    mapUrl: form.mapUrl.trim(),
-    ageLabel: form.ageLabel.trim(),
-    checkedAt: form.checkedAt,
-    tagIds: form.tagIds,
-    media: form.media,
-    sources: form.sources
-      .filter((s) => s.sourceUrl.trim())
-      .map((s) => ({
-        ...s,
-        sourceUrl: s.sourceUrl.trim(),
-        checkedAt: form.checkedAt,
-      })),
-  });
-
   const handleError = (e: unknown) => {
     if (e instanceof ApiError) {
       setErrors(e.fieldErrors());
-      toast.push("error", e.problem.title);
+      toast.push("error", e.userMessage);
     } else toast.push("error", "Не удалось сохранить");
   };
 
@@ -253,6 +147,7 @@ export default function PlaceEditor({ create = false }: { create?: boolean }) {
     data: PlaceRevisionDto;
     etag: string | null;
   } | null> => {
+    if (!canEdit || busy || (create && !config)) return null;
     const errs = validateDraft(form, create);
     setErrors(errs);
     if (Object.keys(errs).length) {
@@ -262,22 +157,32 @@ export default function PlaceEditor({ create = false }: { create?: boolean }) {
     try {
       if (create) {
         setCreating(true);
-        const res = await api.createPlace({
-          cityId: config?.city.id ?? "",
+        if (!config) return null;
+        const { data: place } = await api.createPlace({
+          cityId: config.city.id,
           slug: form.slug.trim(),
-          revision: payload(),
+          revision: placePayload(form),
         });
-        qc.setQueryData(["rev", res.data.id], res);
-        invalidateAfter(qc, [res.data.id]);
-        toast.push(
-          "success",
-          "Место создано",
-          "Черновик готов — заполните обязательные данные и отправьте",
-        );
-        nav(`/admin/revisions/place/${res.data.id}`, { replace: true });
-        return res;
+        invalidateAfter(qc);
+        qc.setQueryData(["admin", "places", "entity", place.id], place);
+
+        const id = place.latestRevisionId;
+        const target = `/admin/revisions/place/${id}`;
+        try {
+          const revision = await api.getPlaceRevision(id);
+          requireRevisionEtag(revision.etag);
+          qc.setQueryData(revisionQuery("place", id).queryKey, revision);
+          toast.push("success", "Место создано", "Первая ревизия загружена");
+          return revision;
+        } catch (error) {
+          toast.push("error", "Место создано, но ревизия ещё не загружена",
+            error instanceof ApiError ? error.userMessage : undefined);
+          return null;
+        } finally {
+          nav(target, { replace: true });
+        }
       }
-      const res = await r.save.mutateAsync(payload());
+      const res = await r.save.mutateAsync({ body: placePayload(form), etag: snapshot?.etag ?? null });
       setDirty(false);
       toast.push("success", "Черновик сохранён", `Новый ETag ${res.etag}`);
       return { data: res.data as PlaceRevisionDto, etag: res.etag };
@@ -290,6 +195,7 @@ export default function PlaceEditor({ create = false }: { create?: boolean }) {
   };
 
   const submit = async () => {
+    if (!rev || !can.submit(me, rev.authorId)) return;
     const missing = missingForSubmit(form);
     if (missing.length) {
       toast.push("error", "Не хватает данных для отправки", missing.join(", "));
@@ -300,7 +206,7 @@ export default function PlaceEditor({ create = false }: { create?: boolean }) {
     try {
       await r.act.mutateAsync({
         action: "submit",
-        etag: saved?.etag ?? r.etag ?? undefined,
+        etag: saved?.etag ?? snapshot?.etag ?? null,
       });
       toast.push(
         "success",
@@ -313,6 +219,7 @@ export default function PlaceEditor({ create = false }: { create?: boolean }) {
   };
 
   const createRevision = async () => {
+    if (!can.author(me)) return;
     if (!rev || !entity.data) {
       toast.push("error", "Объект ещё не загружен");
       return;
@@ -331,6 +238,7 @@ export default function PlaceEditor({ create = false }: { create?: boolean }) {
       nav(`/admin/revisions/place/${res.data.id}`);
     } catch (e) {
       handleError(e);
+      if (e instanceof ApiError && e.status === 412) void entity.refetch();
     }
   };
 
@@ -340,15 +248,14 @@ export default function PlaceEditor({ create = false }: { create?: boolean }) {
         <Spinner /> <span className="muted">Загружаем ревизию…</span>
       </div>
     );
-  if (!create && r.query.error)
-    return <ErrorCard error={r.query.error} onRetry={() => r.reload()} />;
+  if (!create && !rev && r.query.error)
+    return <ErrorCard error={r.query.error} onRetry={reload} />;
 
   const company = (tags ?? []).filter((t) => t.kind === "company");
   const interest = (tags ?? []).filter((t) => t.kind === "interest");
-  const busy = r.busy || creating;
   const missing = missingForSubmit(form);
   const canRestore =
-    can.restore(me) &&
+    USE_MOCKS && can.restore(me, rev?.authorId) &&
     entity.data?.status === "SUSPENDED" &&
     rev?.status === "APPROVED";
 
@@ -374,8 +281,8 @@ export default function PlaceEditor({ create = false }: { create?: boolean }) {
 
       <ConflictBanner
         kind={r.conflict}
-        onReload={() => r.reload()}
-        onNewVersion={createRevision}
+        onReload={reload}
+        onNewVersion={can.author(me) ? createRevision : undefined}
       />
       {rev && (rev.status === "NEEDS_INFO" || rev.status === "REJECTED") && (
         <div className="adm-banner warn">
@@ -388,7 +295,7 @@ export default function PlaceEditor({ create = false }: { create?: boolean }) {
             </b>
             <p className="small">Создайте новую версию с исправлениями.</p>
           </div>
-          {can.audit(me) && (
+          {USE_MOCKS && can.audit(me) && (
             <Link
               className="btn btn-ghost adm-btn-sm"
               to={`/admin/audit?entity_id=${rev.placeId}`}
@@ -406,7 +313,7 @@ export default function PlaceEditor({ create = false }: { create?: boolean }) {
             <p className="small">
               {rev?.status !== "DRAFT"
                 ? "Правят только черновик — создайте новую версию."
-                : "Черновик правит его автор или администратор."}
+                : "Черновик правит только его автор с ролью редактора."}
             </p>
           </div>
         </div>
@@ -427,7 +334,8 @@ export default function PlaceEditor({ create = false }: { create?: boolean }) {
                   value={form.slug}
                   onChange={(e) => set({ slug: e.target.value.toLowerCase() })}
                   placeholder="demo-gallery"
-                  maxLength={60}
+                  maxLength={100}
+                  disabled={readOnly}
                 />
               </Field>
             )}
@@ -529,7 +437,7 @@ export default function PlaceEditor({ create = false }: { create?: boolean }) {
                   className="input tabular"
                   type="number"
                   min={0}
-                  max={1000000}
+                  step={0.01}
                   disabled={
                     readOnly ||
                     form.priceType === "FREE" ||
@@ -541,7 +449,7 @@ export default function PlaceEditor({ create = false }: { create?: boolean }) {
                       : kopToRub(form.priceMinKopecks)
                   }
                   onChange={(e) =>
-                    setMinRub(Math.max(0, Number(e.target.value)))
+                    setMinRub(e.target.value === "" ? null : e.target.valueAsNumber)
                   }
                 />
               </Field>
@@ -550,7 +458,7 @@ export default function PlaceEditor({ create = false }: { create?: boolean }) {
                   className="input tabular"
                   type="number"
                   min={0}
-                  max={1000000}
+                  step={0.01}
                   disabled={readOnly || form.priceType !== "RANGE"}
                   value={
                     form.priceMaxKopecks == null
@@ -559,10 +467,7 @@ export default function PlaceEditor({ create = false }: { create?: boolean }) {
                   }
                   onChange={(e) =>
                     set({
-                      priceMaxKopecks: Math.max(
-                        0,
-                        rubToKop(Number(e.target.value)),
-                      ),
+                      priceMaxKopecks: e.target.value === "" ? null : rubToKop(e.target.valueAsNumber),
                     })
                   }
                 />
@@ -577,7 +482,7 @@ export default function PlaceEditor({ create = false }: { create?: boolean }) {
                   className="input tabular"
                   type="number"
                   min={1}
-                  max={1440}
+                  max={2147483647}
                   placeholder="мин"
                   disabled={readOnly}
                   value={form.durationMinMinutes ?? ""}
@@ -592,7 +497,7 @@ export default function PlaceEditor({ create = false }: { create?: boolean }) {
                   className="input tabular"
                   type="number"
                   min={1}
-                  max={1440}
+                  max={2147483647}
                   placeholder="макс"
                   disabled={readOnly}
                   value={form.durationMaxMinutes ?? ""}
@@ -642,7 +547,7 @@ export default function PlaceEditor({ create = false }: { create?: boolean }) {
                 className="input"
                 value={form.openingHours}
                 onChange={(e) => set({ openingHours: e.target.value })}
-                maxLength={200}
+                maxLength={500}
                 disabled={readOnly}
                 placeholder="Ежедневно 10:00–22:00"
               />
@@ -688,14 +593,6 @@ export default function PlaceEditor({ create = false }: { create?: boolean }) {
           </section>
 
           <section className="card adm-block">
-            <MediaManager
-              value={form.media}
-              onChange={(media) => set({ media })}
-              max={6}
-              disabled={readOnly}
-              title="Изображения"
-              hint="Первое показывается в каталоге. На карточке места несколько изображений листаются."
-            />
             <h3>Проверка и источники</h3>
             <Field
               label="Официальный источник (HTTPS)"
@@ -719,7 +616,7 @@ export default function PlaceEditor({ create = false }: { create?: boolean }) {
                   value={form.sources[0]?.sourceType ?? "official"}
                   onChange={(e) => setSource({ sourceType: e.target.value })}
                   disabled={readOnly}
-                  maxLength={30}
+                  maxLength={50}
                 />
               </Field>
               <Field
@@ -751,7 +648,7 @@ export default function PlaceEditor({ create = false }: { create?: boolean }) {
                 className="input"
                 value={form.sources[0]?.evidenceNote ?? ""}
                 onChange={(e) => setSource({ evidenceNote: e.target.value })}
-                maxLength={1000}
+                maxLength={2000}
                 disabled={readOnly}
               />
             </Field>
@@ -801,7 +698,7 @@ export default function PlaceEditor({ create = false }: { create?: boolean }) {
                   </summary>
                   <dl>
                     <dt>Версия для записи (ETag)</dt>
-                    <dd>{r.etag ?? "—"}</dd>
+                    <dd>{snapshot?.etag ?? "—"}</dd>
                     <dt>Идентификатор версии</dt>
                     <dd>{rev?.id ?? "—"}</dd>
                     <dt>Идентификатор места</dt>
@@ -824,7 +721,7 @@ export default function PlaceEditor({ create = false }: { create?: boolean }) {
               </p>
             )}
 
-            {rev && (
+            {USE_MOCKS && rev && (
               <DecisionButtons
                 status={rev.status}
                 user={me}
@@ -833,7 +730,7 @@ export default function PlaceEditor({ create = false }: { create?: boolean }) {
                 onAction={async (action, reason) => {
                   if (action === "submit") return submit();
                   try {
-                    await r.act.mutateAsync({ action, reason });
+                    await r.act.mutateAsync({ action, reason, etag: snapshot?.etag ?? null });
                     toast.push("success", "Решение применено");
                   } catch (e) {
                     handleError(e);
@@ -842,7 +739,7 @@ export default function PlaceEditor({ create = false }: { create?: boolean }) {
               />
             )}
 
-            {can.author(me) && rev && rev.status !== "DRAFT" && (
+            {can.author(me) && rev && (
               <button
                 className="btn btn-solid btn-block"
                 onClick={createRevision}

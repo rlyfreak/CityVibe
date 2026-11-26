@@ -3,7 +3,7 @@
    Сервер остаётся единственным источником авторизации — UI лишь
    прячет недоступное.
    ============================================================ */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Routes,
   Route,
@@ -15,7 +15,8 @@ import {
   Link,
 } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { api } from "../shared/api/client";
+import { ADMIN_SESSION_EXPIRED, api, ApiError, USE_MOCKS } from "../shared/api/client";
+import { ERR } from "../shared/api/types";
 import { useMe, useQueue, can } from "../shared/api/admin";
 import { Icon, Logo } from "../shared/ui/icons";
 import { RoleBadges, Modal } from "../shared/ui/adminBits";
@@ -35,7 +36,13 @@ import "../admin.css";
 /* Guard: пока проверяем сессию — loader, без сессии — на вход с возвратом */
 function Guard() {
   const loc = useLocation();
+  const qc = useQueryClient();
   const { data: me, isPending, error } = useMe();
+  useEffect(() => {
+    const refresh = () => void qc.invalidateQueries({ queryKey: ["admin", "me"], exact: true });
+    window.addEventListener(ADMIN_SESSION_EXPIRED, refresh);
+    return () => window.removeEventListener(ADMIN_SESSION_EXPIRED, refresh);
+  }, [qc]);
   if (isPending)
     return (
       <div className="adm-login-form" style={{ minHeight: "100vh" }}>
@@ -60,17 +67,18 @@ function AdminLayout() {
   const [resetOpen, setResetOpen] = useState(false);
   const [resetting, setResetting] = useState(false);
 
-  /* Очередь доступна только Moderator и Admin */
+  /* useQueue включает запрос для Moderator в деморежиме. */
   const queueParams = new URLSearchParams({ page_size: "50" });
-  const { data: queue } = useQueue(
-    can.queue(me) ? queueParams : new URLSearchParams({ page_size: "1" }),
-  );
+  const { data: queue } = useQueue(queueParams);
 
   const logout = async () => {
     try {
       await api.logout();
-    } catch {
-      /* сессия уже могла истечь */
+    } catch (error) {
+      if (!(error instanceof ApiError && error.is(ERR.AUTH))) {
+        toast.push("error", "Не удалось выйти", error instanceof ApiError ? error.userMessage : undefined);
+        return;
+      }
     }
     qc.clear();
     nav("/admin/login", { replace: true });
@@ -96,19 +104,19 @@ function AdminLayout() {
 
   const items = [
     { to: "/admin/places", label: "Места", icon: "grid", show: true },
-    { to: "/admin/collections", label: "Подборки", icon: "layers", show: true },
+    { to: "/admin/collections", label: "Подборки", icon: "layers", show: USE_MOCKS },
     {
       to: "/admin/queue",
       label: "Очередь",
       icon: "shield",
-      show: can.queue(me),
+      show: USE_MOCKS && can.queue(me),
       count: queue?.total ?? 0,
     },
     {
       to: "/admin/audit",
       label: "Журнал",
       icon: "history",
-      show: can.audit(me),
+      show: USE_MOCKS && can.audit(me),
     },
   ].filter((i) => i.show);
 
@@ -142,7 +150,7 @@ function AdminLayout() {
               </div>
             </div>
           </div>
-          {can.reset(me) && (
+          {USE_MOCKS && can.reset(me) && (
             <button
               className="btn btn-chalk adm-btn-sm"
               onClick={() => setResetOpen(true)}
@@ -234,14 +242,15 @@ export default function AdminApp() {
           <Route path="places" element={<PlacesAdmin />} />
           <Route path="places/new" element={<PlaceEditor create />} />
           <Route path="revisions/place/:revId" element={<PlaceEditor />} />
-          <Route path="collections" element={<CollectionsAdmin />} />
-          <Route path="collections/new" element={<CollectionEditor create />} />
-          <Route
-            path="revisions/collection/:revId"
-            element={<CollectionEditor />}
-          />
-          <Route path="queue" element={<QueueAdmin />} />
-          <Route path="audit" element={<AuditAdmin />} />
+          {USE_MOCKS && (
+            <>
+              <Route path="collections" element={<CollectionsAdmin />} />
+              <Route path="collections/new" element={<CollectionEditor create />} />
+              <Route path="revisions/collection/:revId" element={<CollectionEditor />} />
+              <Route path="queue" element={<QueueAdmin />} />
+              <Route path="audit" element={<AuditAdmin />} />
+            </>
+          )}
           <Route path="*" element={<AdminNotFound />} />
         </Route>
       </Route>

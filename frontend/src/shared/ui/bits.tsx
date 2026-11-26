@@ -76,7 +76,6 @@ export function EmptyState({
 }
 /* Сообщения по стабильным кодам §30, без раскрытия внутренностей */
 const CODE_TEXT: Record<string, string> = {
-  [ERR.RATE]: "Слишком много запросов. Подождите минуту и повторите.",
   [ERR.UNAVAILABLE]: "Сервис временно недоступен. Показываем последние данные.",
   [ERR.INTERNAL]: "Внутренняя ошибка сервиса. Повторите попытку.",
   [ERR.AUTH]: "Сессия истекла — войдите заново.",
@@ -93,7 +92,7 @@ export function ErrorCard({
 }) {
   const msg =
     error instanceof ApiError
-      ? (CODE_TEXT[error.code] ?? error.problem.title)
+      ? (CODE_TEXT[error.code] ?? error.userMessage)
       : "Не удалось загрузить данные. Проверьте соединение.";
   const trace = error instanceof ApiError ? error.problem.traceId : null;
   return (
