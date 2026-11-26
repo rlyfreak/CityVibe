@@ -152,7 +152,7 @@ async function raw<T>(
 
   const res = await fetch(BASE + path, {
     method: opts.method ?? "GET",
-    credentials: "include", // cookie cityvibe_session
+    credentials: "include",
     headers,
     body: opts.body != null ? JSON.stringify(opts.body) : undefined,
     signal: opts.signal,
@@ -161,8 +161,30 @@ async function raw<T>(
   if (res.status === 204)
     return { data: undefined as T, etag: res.headers.get("ETag") };
 
-  const body = await res.json().catch(() => null);
+  const isApiContent =
+    !!contentType &&
+    (contentType.includes("application/json") ||
+      contentType.includes("application/problem+json"));
+
+  const body = isApiContent ? await res.json().catch(() => null) : null;
+
   if (res.status === 401) requestToken = null;
+
+  /* Ответ не от API: прокси не настроен, backend лежит или путь неверный.
+     Не подменяем это кодом SERVICE_UNAVAILABLE — причина другая. */
+  if (!isApiContent) {
+    throw new ApiError(
+      {
+        type: "about:blank",
+        title: `API не отвечает по адресу ${BASE}${path.split("?")[0]} (${res.status}). Проверьте прокси /api в vite.config.ts и что backend запущен.`,
+        status: res.status,
+        code: "TRANSPORT_ERROR",
+        traceId: "",
+      },
+      contentType,
+    );
+  }
+
   if (!res.ok) {
     throw new ApiError(
       (body ?? {

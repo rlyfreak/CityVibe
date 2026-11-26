@@ -82,6 +82,7 @@ const CODE_TEXT: Record<string, string> = {
   [ERR.AUTH]: "Сессия истекла — войдите заново.",
   [ERR.ACCESS]: "Недостаточно прав для этого действия.",
   [ERR.NOT_FOUND]: "Объект недоступен или снят с публикации.",
+  TRANSPORT_ERROR: "Нет связи с API. Проверьте, что backend запущен и прокси /api настроен.",
 };
 export function ErrorCard({
   error,
