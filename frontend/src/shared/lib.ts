@@ -9,20 +9,21 @@
    ============================================================ */
 import type { PlaceListItemDto, TagDto, SortValue } from "./api/types";
 
-/* 6 категорий: culture, food, entertainment, outdoors, sport, creative */
+/* 6 категорий. Оттенки приглушённые, чтобы не спорить с бренд-синим и розовым;
+   категория всегда подписана иконкой и названием, не только цветом. */
 export const CATEGORY_META: Record<
   string,
   { icon: string; hue: string; deep: string }
 > = {
-  culture: { icon: "columns", hue: "#7D5BA6", deep: "#5E4180" },
-  food: { icon: "coffee", hue: "#B8862B", deep: "#8A6216" },
-  entertainment: { icon: "dice", hue: "#A8446B", deep: "#823252" },
-  outdoors: { icon: "tree", hue: "#4F7A4A", deep: "#3A5C36" },
-  sport: { icon: "bolt", hue: "#2F6E8F", deep: "#23566F" },
-  creative: { icon: "brush", hue: "#1F7A72", deep: "#16605A" },
+  culture: { icon: "columns", hue: "#2f4a91", deep: "#263d78" },
+  food: { icon: "coffee", hue: "#8a5a3c", deep: "#6d452c" },
+  entertainment: { icon: "dice", hue: "#b3457a", deep: "#8e2f53" },
+  outdoors: { icon: "tree", hue: "#4d7a52", deep: "#3a5c3e" },
+  sport: { icon: "bolt", hue: "#3d7f8c", deep: "#2c5f69" },
+  creative: { icon: "brush", hue: "#7a5aa8", deep: "#5d4382" },
 };
 export const catMeta = (slug: string) =>
-  CATEGORY_META[slug] ?? { icon: "compass", hue: "#E65C2F", deep: "#B8431F" };
+  CATEGORY_META[slug] ?? { icon: "compass", hue: "#2f4a91", deep: "#263d78" };
 
 /* 11 тегов: interest и company */
 export const TAG_ICON: Record<string, string> = {

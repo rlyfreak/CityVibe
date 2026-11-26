@@ -33,22 +33,22 @@ function HeroScene() {
       <svg viewBox="0 0 1440 220" preserveAspectRatio="none">
         <path
           d="M0 140 Q 240 60 480 120 T 960 100 T 1440 130 V220 H0 Z"
-          fill="#EFE8DD"
+          fill="#f2eee2"
           opacity=".14"
         />
         <path
           d="M0 170 Q 320 110 640 160 T 1440 150 V220 H0 Z"
-          fill="#EFE8DD"
+          fill="#f2eee2"
           opacity=".26"
         />
         <path
           d="M0 200 Q 360 150 720 190 T 1440 185 V220 H0 Z"
-          fill="#F6F3ED"
+          fill="#f2eee2"
         />
         <path
           d="M120 190 C 400 130, 800 200, 1300 150"
           fill="none"
-          stroke="#E65C2F"
+          stroke="#df8aa7"
           strokeWidth="3"
           strokeDasharray="2 12"
           strokeLinecap="round"
@@ -56,9 +56,9 @@ function HeroScene() {
         <g transform="translate(1284 128)">
           <path
             d="M16 34S4 22 4 13a12 12 0 0 1 24 0c0 9-12 21-12 21z"
-            fill="#E65C2F"
+            fill="#df8aa7"
           />
-          <circle cx="16" cy="13" r="5" fill="#242321" />
+          <circle cx="16" cy="13" r="5" fill="#2f4a91" />
         </g>
       </svg>
     </div>

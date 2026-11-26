@@ -1,4 +1,5 @@
-/* Собственный плейсхолдер (§23): меловые слои + глиф категории. */
+/* Собственный нейтральный плейсхолдер (§23): меловые слои + глиф категории.
+   Палитра бренд-бука: кремовый фон, синий маршрут, розовое солнце. */
 import { catMeta } from "../lib";
 import { Icon } from "./icons";
 
@@ -32,11 +33,11 @@ export function PlaceArt({
       <defs>
         <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor={meta.hue} stopOpacity=".2" />
-          <stop offset="1" stopColor="#EFE8DD" stopOpacity=".9" />
+          <stop offset="1" stopColor="#e7e1d1" stopOpacity=".9" />
         </linearGradient>
       </defs>
       <rect width="480" height="300" fill={`url(#${gid})`} />
-      <circle cx={sunX} cy="70" r="26" fill="#E65C2F" opacity=".28" />
+      <circle cx={sunX} cy="70" r="26" fill="#df8aa7" opacity=".55" />
       <path
         d={`M0 ${hill + 30} Q 120 ${hill - 30} 240 ${hill + 10} T 480 ${hill} V300 H0 Z`}
         fill={meta.hue}
@@ -44,28 +45,28 @@ export function PlaceArt({
       />
       <path
         d={`M0 ${hill + 70} Q 160 ${hill + 20} 320 ${hill + 60} T 480 ${hill + 50} V300 H0 Z`}
-        fill="#FFFFFF"
+        fill="#ffffff"
         opacity=".85"
       />
       <path
         d={`M0 ${hill + 110} Q 200 ${hill + 70} 480 ${hill + 100} V300 H0 Z`}
-        fill="#F6F3ED"
+        fill="#f2eee2"
       />
       <path
         d={`M40 ${hill + 95} C 140 ${hill + 55}, 260 ${hill + 115}, 420 ${hill + 70}`}
         fill="none"
-        stroke="#E65C2F"
+        stroke="#2f4a91"
         strokeWidth="3"
         strokeDasharray="2 10"
         strokeLinecap="round"
-        opacity=".75"
+        opacity=".7"
       />
       <g transform={`translate(408 ${hill + 52})`}>
         <path
           d="M12 26S2 17 2 10a10 10 0 0 1 20 0c0 7-10 16-10 16z"
-          fill="#E65C2F"
+          fill="#2f4a91"
         />
-        <circle cx="12" cy="10" r="4" fill="#F6F3ED" />
+        <circle cx="12" cy="10" r="4" fill="#f2eee2" />
       </g>
       <svg
         x="196"
@@ -88,8 +89,8 @@ export function PlaceArt({
           cx={((h >> (i * 3)) % 460) + 10}
           cy={230 + ((h >> i) % 50)}
           r="2"
-          fill={meta.hue}
-          opacity=".22"
+          fill="#df8aa7"
+          opacity=".5"
         />
       ))}
     </svg>

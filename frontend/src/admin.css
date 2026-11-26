@@ -1,9 +1,7 @@
 /* ============================================================
-   Админка. Общая шкала типографики и один вид разделителей:
-   всё наследует токены публичной палитры (Paper/Ink/Terracotta…).
+   Админка. Наследует бренд-токены: Cream / Pink / Blue / Black.
    Шкала: label 11 → meta 12.5 → body 14 → lead 15 → h2 18 → h1 clamp.
-   Разделители: только сплошные 1px var(--line). Пунктир оставлен
-   публичной части как фирменный мотив «маршрута».
+   Разделители: сплошные 1px var(--line). Пунктир — мотив публичной части.
    ============================================================ */
 :root {
   --fs-label: 11px;
@@ -45,6 +43,7 @@
 .adm-side .logo {
   margin-bottom: 14px;
   padding: 0 6px;
+  color: var(--paper);
 }
 .adm-nav {
   display: grid;
@@ -60,22 +59,22 @@
   min-height: 44px;
   padding: 0 12px;
   border-radius: 11px;
-  color: rgba(246, 243, 237, 0.72);
+  color: rgba(242, 238, 226, 0.78);
   font-size: var(--fs-body);
   font-weight: 600;
   text-decoration: none !important;
 }
 .adm-nav a:hover {
-  background: rgba(246, 243, 237, 0.08);
+  background: rgba(242, 238, 226, 0.1);
   color: var(--paper);
 }
 .adm-nav a.active {
-  background: rgba(230, 92, 47, 0.2);
+  background: rgba(223, 138, 167, 0.26);
   color: var(--paper);
 }
 .adm-nav .count {
   margin-left: auto;
-  background: var(--terracotta);
+  background: var(--pink);
   color: var(--ink);
   border-radius: 999px;
   font-size: var(--fs-label);
@@ -86,7 +85,7 @@
   margin-top: auto;
   display: grid;
   gap: 8px;
-  border-top: 1px solid rgba(246, 243, 237, 0.18);
+  border-top: 1px solid rgba(242, 238, 226, 0.22);
   padding-top: 12px;
 }
 .adm-user {
@@ -105,7 +104,7 @@
   width: 34px;
   height: 34px;
   border-radius: 10px;
-  background: var(--terracotta);
+  background: var(--pink);
   color: var(--ink);
   display: grid;
   place-items: center;
@@ -135,7 +134,7 @@
     min-height: 40px;
   }
   .adm-nav a.active {
-    box-shadow: inset 0 -2px 0 var(--terracotta);
+    box-shadow: inset 0 -2px 0 var(--pink);
   }
   .adm-side-foot {
     display: none;
@@ -269,8 +268,8 @@
   color: var(--ink);
 }
 .adm-view[aria-pressed="true"] {
-  background: var(--clay);
-  border-color: var(--clay);
+  background: var(--brand);
+  border-color: var(--brand);
   color: var(--white);
 }
 .adm-view button {
@@ -309,10 +308,10 @@
   border-top: 0;
 }
 .adm-row.item:hover {
-  background: rgba(230, 92, 47, 0.05);
+  background: var(--brand-soft);
 }
 .adm-row.sel {
-  background: var(--clay-soft);
+  background: var(--pink-soft);
 }
 .adm-cell {
   min-width: 0;
@@ -331,7 +330,7 @@
 .adm-check {
   width: 20px;
   height: 20px;
-  accent-color: var(--clay);
+  accent-color: var(--brand);
   cursor: pointer;
 }
 .adm-actions {
@@ -365,7 +364,7 @@
 }
 .adm-icon-btn.light {
   background: transparent;
-  border-color: rgba(246, 243, 237, 0.35);
+  border-color: rgba(242, 238, 226, 0.4);
   color: var(--paper);
 }
 @media (max-width: 860px) {
@@ -401,7 +400,7 @@
   flex-wrap: wrap;
   padding: 10px 14px;
   border-radius: var(--r-md);
-  background: var(--ink);
+  background: var(--brand);
   color: var(--paper);
   margin-bottom: 12px;
   font-size: var(--fs-body);
@@ -467,7 +466,7 @@
   }
 }
 .adm-drawer-head {
-  background: var(--ink);
+  background: var(--brand);
   color: var(--paper);
   padding: 14px 16px;
   display: flex;
@@ -531,8 +530,8 @@
   color: #7e2318;
 }
 .adm-banner.warn {
-  background: rgba(184, 134, 43, 0.14);
-  border: 1px solid rgba(184, 134, 43, 0.45);
+  background: rgba(154, 107, 31, 0.14);
+  border: 1px solid rgba(154, 107, 31, 0.45);
   color: #6e4e10;
 }
 .adm-banner.info {
@@ -610,7 +609,7 @@
 .adm-dirty {
   font-size: var(--fs-meta);
   font-weight: 700;
-  color: var(--clay);
+  color: var(--pink-deep);
 }
 .adm-counter {
   font-size: var(--fs-label);
@@ -715,7 +714,7 @@
   border-top: 0;
 }
 .adm-event:hover {
-  background: rgba(230, 92, 47, 0.04);
+  background: var(--brand-soft);
 }
 .adm-event-mark {
   width: 34px;
@@ -730,16 +729,16 @@
   color: var(--ink-2);
 }
 .adm-tone-info {
-  background: rgba(47, 110, 143, 0.13);
-  color: #23566f;
+  background: var(--brand-soft);
+  color: var(--brand);
 }
 .adm-tone-success {
-  background: rgba(63, 125, 78, 0.14);
-  color: #2c5c38;
+  background: rgba(47, 107, 69, 0.14);
+  color: #245234;
 }
 .adm-tone-warn {
-  background: rgba(184, 134, 43, 0.16);
-  color: #7a5713;
+  background: rgba(154, 107, 31, 0.16);
+  color: #6e4e10;
 }
 .adm-tone-danger {
   background: rgba(163, 46, 34, 0.12);
@@ -773,7 +772,7 @@
   font-size: var(--fs-meta);
   color: var(--ink-2);
   background: var(--sand);
-  border-left: 3px solid var(--line-2);
+  border-left: 3px solid var(--pink);
   border-radius: 0 8px 8px 0;
   padding: 6px 10px;
 }
@@ -809,8 +808,8 @@
   background: var(--white);
 }
 .adm-drag.over {
-  border-color: var(--terracotta);
-  background: var(--clay-soft);
+  border-color: var(--pink-deep);
+  background: var(--pink-soft);
 }
 .adm-drag.dragging {
   opacity: 0.45;
@@ -845,7 +844,7 @@
   }
 }
 .adm-login-art {
-  background: var(--ink);
+  background: var(--brand);
   color: var(--paper);
   padding: 40px;
   display: flex;
@@ -853,6 +852,9 @@
   gap: 18px;
   position: relative;
   overflow: hidden;
+}
+.adm-login-art .logo {
+  color: var(--paper);
 }
 .adm-login-art h1 {
   font-size: clamp(26px, 4vw, 40px);
@@ -862,7 +864,7 @@
   max-width: 460px;
 }
 .adm-login-art p {
-  color: rgba(246, 243, 237, 0.74);
+  color: rgba(242, 238, 226, 0.8);
   max-width: 440px;
   font-size: var(--fs-lead);
 }
@@ -879,14 +881,14 @@
   align-items: flex-start;
   padding: 10px 12px;
   border-radius: 12px;
-  background: rgba(246, 243, 237, 0.07);
+  background: rgba(242, 238, 226, 0.09);
 }
 .adm-role b {
   font-size: var(--fs-body);
 }
 .adm-role span {
   font-size: var(--fs-meta);
-  color: rgba(246, 243, 237, 0.66);
+  color: rgba(242, 238, 226, 0.72);
   display: block;
 }
 .adm-login-form {
@@ -922,8 +924,8 @@
   text-align: left;
 }
 .adm-demo-acc button:hover {
-  border-color: var(--terracotta);
-  background: var(--clay-soft);
+  border-color: var(--brand);
+  background: var(--brand-soft);
 }
 .adm-demo-acc code {
   margin-left: auto;
@@ -932,7 +934,7 @@
 }
 
 /* Колонки одинаковой ширины во всех строках: каждая строка — отдельный grid,
-   поэтомуauto-колонки давали разную ширину и «съезжали» черновики. */
+   поэтому auto-колонки давали разную ширину и «съезжали» черновики. */
 @media (min-width: 861px) and (max-width: 1199px) {
   .adm-row,
   .adm-row.head {
@@ -964,7 +966,7 @@
   margin-bottom: 2px;
 }
 .adm-title-btn:hover b {
-  color: var(--clay);
+  color: var(--brand);
 }
 .adm-title-btn .slug {
   display: block;
@@ -1008,7 +1010,7 @@
   position: absolute;
   left: 4px;
   bottom: 4px;
-  background: var(--ink);
+  background: var(--brand);
   color: var(--paper);
   font-size: 10px;
   font-weight: 800;

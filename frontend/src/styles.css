@@ -1,45 +1,57 @@
 /* ============================================================
-   CityVibe · дизайн-система v2.
-   Палитра проекта: Paper / Ink / Terracotta / White / Sand / Muted.
-   Мотив — меловые слои Белгорода и терракотовая городская навигация.
+   CityVibe · дизайн-система v3.
+   Бренд-палитра: Cream #f2eee2 · Pink #df8aa7 · Blue #2f4a91 · Black #000000.
+   Синий — доминант (шапка-акценты, hero, подвал, админка),
+   розовый — акцент и сердечко логотипа, кремовый — поле, чёрный — текст.
+   Розовый не используется для текста на светлом: контраст ниже AA,
+   для этого есть --clay (углублённый розовый).
    ============================================================ */
 :root {
-  /* Базовые цвета из бренд-палитры */
-  --paper: #f6f3ed;
-  --ink: #242321;
-  --terracotta: #e65c2f;
+  /* Базовые цвета бренд-палитры */
+  --paper: #f2eee2;
+  --pink: #df8aa7;
+  --brand: #2f4a91;
+  --ink: #000000;
   --white: #ffffff;
-  --sand: #efe8dd;
-  --muted: #77736d;
 
-  /* Производные: контрастные варианты для текста и границ */
-  --clay: #b8431f; /* терракота, проходящая AA на светлом */
-  --clay-soft: rgba(230, 92, 47, 0.12);
-  --ink-2: #4a4744;
-  --line: #e3dacb;
-  --line-2: #d3c7b4;
-  --scrim: rgba(36, 35, 33, 0.52);
+  /* Производные поверхности и текст */
+  --sand: #e7e1d1;
+  --ink-2: #3a3a3a;
+  --muted: #6e6a62;
+  --line: #ded7c6;
+  --line-2: #cbc3ae;
+  --scrim: rgba(0, 0, 0, 0.55);
 
-  /* Категорийные оттенки: различимы тоном и luminance, не только цветом */
-  --c-culture: #7d5ba6;
-  --c-food: #b8862b;
-  --c-outdoors: #4f7a4a;
-  --c-active: #2f6e8f;
-  --c-fun: #a8446b;
+  --brand-deep: #263d78;
+  --brand-soft: rgba(47, 74, 145, 0.1);
+  --pink-deep: #a83a63; /* розовый, проходящий AA на кремовом */
+  --pink-soft: rgba(223, 138, 167, 0.2);
+
+  /* Совместимость с прежними именами токенов в компонентах */
+  --terracotta: var(--brand);
+  --clay: var(--pink-deep);
+  --clay-soft: var(--pink-soft);
+
+  /* Категорийные оттенки: приглушённые, различимы тоном и luminance.
+     Категория всегда подписана иконкой и названием, не только цветом. */
+  --c-culture: #2f4a91;
+  --c-food: #8a5a3c;
+  --c-entertainment: #b3457a;
+  --c-outdoors: #4d7a52;
+  --c-sport: #3d7f8c;
+  --c-creative: #7a5aa8;
 
   /* Семантика */
-  --success: #3f7d4e;
-  --warning: #b8862b;
+  --success: #2f6b45;
+  --warning: #9a6b1f;
   --danger: #a32e22;
-  --info: #2f6e8f;
+  --info: #2f4a91;
 
   --r-sm: 10px;
   --r-md: 14px;
   --r-lg: 20px;
-  --shadow-1:
-    0 1px 2px rgba(36, 35, 33, 0.05), 0 6px 18px rgba(36, 35, 33, 0.06);
-  --shadow-2:
-    0 2px 8px rgba(36, 35, 33, 0.09), 0 18px 44px rgba(36, 35, 33, 0.13);
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.05), 0 6px 18px rgba(0, 0, 0, 0.06);
+  --shadow-2: 0 2px 8px rgba(0, 0, 0, 0.09), 0 18px 44px rgba(0, 0, 0, 0.13);
   --top-h: 88px;
   --bottom-h: 0px;
   --font:
@@ -77,7 +89,7 @@ p {
   margin: 0;
 }
 a {
-  color: var(--clay);
+  color: var(--brand);
   text-decoration: none;
 }
 a:hover {
@@ -92,7 +104,7 @@ button {
   font-family: inherit;
 }
 ::selection {
-  background: var(--clay-soft);
+  background: var(--pink-soft);
 }
 
 /* Скроллбар в палитре проекта */
@@ -113,11 +125,11 @@ button {
   border: 2px solid var(--paper);
 }
 *::-webkit-scrollbar-thumb:hover {
-  background: var(--terracotta);
+  background: var(--brand);
 }
 
 :focus-visible {
-  outline: 3px solid var(--clay);
+  outline: 3px solid var(--brand);
   outline-offset: 2px;
   border-radius: 6px;
 }
@@ -137,7 +149,7 @@ button {
   top: -60px;
   left: 12px;
   z-index: 100;
-  background: var(--ink);
+  background: var(--brand);
   color: var(--paper);
   padding: 10px 16px;
   border-radius: 10px;
@@ -220,11 +232,11 @@ button {
   transform: none;
 }
 .btn-primary {
-  background: var(--terracotta);
-  color: var(--ink);
+  background: var(--brand);
+  color: var(--white);
 }
 .btn-primary:hover:not(:disabled) {
-  background: #f06a3d;
+  background: var(--brand-deep);
 }
 .btn-solid {
   background: var(--ink);
@@ -234,11 +246,11 @@ button {
   background: var(--ink-2);
 }
 .btn-clay {
-  background: var(--clay);
+  background: var(--pink-deep);
   color: var(--white);
 }
 .btn-clay:hover:not(:disabled) {
-  background: #9e3817;
+  background: #8e2f53;
 }
 .btn-ghost {
   background: var(--white);
@@ -257,12 +269,12 @@ button {
 }
 .btn-chalk {
   background: transparent;
-  border-color: rgba(246, 243, 237, 0.38);
+  border-color: rgba(242, 238, 226, 0.42);
   color: var(--paper);
 }
 .btn-chalk:hover:not(:disabled) {
-  border-color: var(--terracotta);
-  color: var(--terracotta);
+  border-color: var(--pink);
+  color: var(--pink);
 }
 .btn-block {
   width: 100%;
@@ -295,8 +307,8 @@ button {
   cursor: not-allowed;
 }
 .chip[aria-pressed="true"] {
-  background: var(--ink);
-  border-color: var(--ink);
+  background: var(--brand);
+  border-color: var(--brand);
   color: var(--paper);
 }
 .chip-x {
@@ -306,7 +318,7 @@ button {
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  background: rgba(246, 243, 237, 0.22);
+  background: rgba(242, 238, 226, 0.24);
 }
 .chip-remove {
   background: var(--ink);
@@ -333,20 +345,20 @@ button {
   color: var(--ink-2);
 }
 .badge-warn {
-  background: rgba(184, 134, 43, 0.16);
-  color: #7a5713;
+  background: rgba(154, 107, 31, 0.16);
+  color: #6e4e10;
 }
 .badge-danger {
   background: rgba(163, 46, 34, 0.12);
   color: var(--danger);
 }
 .badge-success {
-  background: rgba(63, 125, 78, 0.14);
-  color: #2c5c38;
+  background: rgba(47, 107, 69, 0.14);
+  color: #245234;
 }
 .badge-info {
-  background: #e65c2f40;
-  color: var(--terracotta);
+  background: var(--brand-soft);
+  color: var(--brand);
 }
 .dot {
   width: 6px;
@@ -434,8 +446,9 @@ button {
   z-index: 50;
 }
 .site-header {
-  background: var(--ink);
-  color: var(--paper);
+  background: var(--white);
+  color: var(--ink);
+  border-bottom: 1px solid var(--line);
 }
 .site-header .container {
   display: flex;
@@ -454,7 +467,15 @@ button {
   text-decoration: none !important;
 }
 .logo b {
-  color: var(--terracotta);
+  color: inherit;
+}
+.logo img {
+  width: auto;
+  border-radius: 50%;
+  flex: none;
+}
+.site-header .logo {
+  color: var(--ink);
 }
 .header-nav {
   display: none;
@@ -462,7 +483,7 @@ button {
   margin-left: 8px;
 }
 .header-nav a {
-  color: rgba(246, 243, 237, 0.72);
+  color: var(--ink-2);
   font-weight: 600;
   font-size: 14.5px;
   padding: 8px 12px;
@@ -470,12 +491,12 @@ button {
   text-decoration: none !important;
 }
 .header-nav a:hover {
-  color: var(--paper);
-  background: rgba(246, 243, 237, 0.08);
+  color: var(--ink);
+  background: var(--sand);
 }
 .header-nav a.active {
-  color: var(--paper);
-  background-color: var(--terracotta);
+  color: var(--white);
+  background-color: var(--brand);
 }
 @media (min-width: 761px) {
   .header-nav {
@@ -519,7 +540,7 @@ button {
     text-decoration: none !important;
   }
   .tabbar a.active {
-    color: var(--clay);
+    color: var(--brand);
   }
 }
 main {
@@ -533,15 +554,15 @@ main {
   }
 }
 
-/* ---------- Hero: меловые слои + терракотовый маршрут ---------- */
+/* ---------- Hero: синее поле + розовый маршрут ---------- */
 .hero {
-  background: var(--ink);
+  background: var(--brand);
   color: var(--paper);
   position: relative;
   overflow: hidden;
 }
 .hero::after {
-  /* статичная меловая крошка, без анимации */
+  /* статичная крошка, без анимации */
   content: "";
   position: absolute;
   inset: 0;
@@ -564,12 +585,12 @@ main {
 }
 .hero h1 em {
   font-style: normal;
-  color: var(--terracotta);
+  color: var(--pink);
 }
 .hero-sub {
   margin-top: 14px;
   font-size: clamp(15px, 2.2vw, 18px);
-  color: rgba(246, 243, 237, 0.76);
+  color: rgba(242, 238, 226, 0.82);
   max-width: 560px;
 }
 .hero-ctas {
@@ -578,11 +599,18 @@ main {
   gap: 12px;
   margin-top: 26px;
 }
+.hero-ctas .btn-primary {
+  background: var(--pink);
+  color: var(--ink);
+}
+.hero-ctas .btn-primary:hover:not(:disabled) {
+  background: #e79ab4;
+}
 .hero-scenarios {
   margin-top: 26px;
 }
 .hero-scenarios .overline {
-  color: rgba(246, 243, 237, 0.6);
+  color: rgba(242, 238, 226, 0.66);
 }
 .scenario-row {
   display: flex;
@@ -597,7 +625,7 @@ main {
   min-height: 44px;
   padding: 0 16px;
   border-radius: 999px;
-  border: 1.5px dashed rgba(246, 243, 237, 0.42);
+  border: 1.5px dashed rgba(242, 238, 226, 0.45);
   color: var(--paper);
   font-size: 13.5px;
   font-weight: 600;
@@ -608,9 +636,9 @@ main {
     background 0.15s;
 }
 .scenario:hover {
-  border-color: var(--terracotta);
-  color: var(--terracotta);
-  background: rgba(230, 92, 47, 0.1);
+  border-color: var(--pink);
+  color: var(--pink);
+  background: rgba(223, 138, 167, 0.14);
 }
 .hero-scene {
   position: absolute;
@@ -744,7 +772,7 @@ main {
 .coll-card span {
   font-size: 12.5px;
   font-weight: 700;
-  color: var(--clay);
+  color: var(--brand);
 }
 .steps {
   display: grid;
@@ -765,12 +793,11 @@ main {
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: var(--terracotta);
-  color: var(--ink);
+  background: var(--brand);
+  color: var(--white);
   display: grid;
   place-items: center;
   font-weight: 800;
-  color: var(--white);
 }
 .step b {
   display: block;
@@ -813,8 +840,8 @@ main {
 }
 
 .site-footer {
-  background: var(--ink);
-  color: rgba(246, 243, 237, 0.7);
+  background: var(--brand);
+  color: rgba(242, 238, 226, 0.78);
   padding: 32px 0 calc(var(--bottom-h) + 1rem);
 }
 .footer-grid {
@@ -835,16 +862,16 @@ main {
 }
 .site-footer a {
   display: block;
-  color: rgba(246, 243, 237, 0.7);
+  color: rgba(242, 238, 226, 0.78);
   font-size: 14px;
   padding: 4px 0;
   text-decoration: none !important;
 }
 .site-footer a:hover {
-  color: var(--terracotta);
+  color: var(--pink);
 }
 .footer-bottom {
-  border-top: 1px dashed rgba(246, 243, 237, 0.22);
+  border-top: 1px dashed rgba(242, 238, 226, 0.26);
   margin-top: 24px;
   padding-top: 16px;
   font-size: 12.5px;
@@ -921,8 +948,8 @@ main {
 }
 .input:focus {
   outline: none;
-  border-color: var(--clay);
-  box-shadow: 0 0 0 3px var(--clay-soft);
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px var(--brand-soft);
 }
 .input::placeholder {
   color: var(--muted);
@@ -940,14 +967,14 @@ textarea.input {
 }
 select.input {
   appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2377736D' stroke-width='2'%3E%3Cpath d='M6 10l6 6 6-6'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236e6a62' stroke-width='2'%3E%3Cpath d='M6 10l6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 12px center;
   padding-right: 38px;
 }
 input[type="range"] {
   width: 100%;
-  accent-color: var(--terracotta);
+  accent-color: var(--brand);
   height: 28px;
 }
 input[type="range"]:disabled {
@@ -965,7 +992,7 @@ input[type="range"]:disabled {
 .checkline input {
   width: 20px;
   height: 20px;
-  accent-color: var(--clay);
+  accent-color: var(--brand);
 }
 .field {
   display: grid;
@@ -1096,8 +1123,8 @@ input[type="range"]:disabled {
   color: var(--ink);
 }
 .page-btn[aria-current="page"] {
-  background: var(--ink);
-  border-color: var(--ink);
+  background: var(--brand);
+  border-color: var(--brand);
   color: var(--paper);
 }
 .page-btn:disabled {
@@ -1200,7 +1227,7 @@ input[type="range"]:disabled {
   background: transparent;
   border: 0;
   cursor: pointer;
-  color: var(--clay);
+  color: var(--brand);
 }
 .mini-strip {
   display: grid;
@@ -1247,15 +1274,15 @@ input[type="range"]:disabled {
   gap: 10px;
   padding: 12px 14px;
   border-radius: var(--r-md);
-  background: rgba(184, 134, 43, 0.14);
-  border: 1px solid rgba(184, 134, 43, 0.42);
+  background: rgba(154, 107, 31, 0.14);
+  border: 1px solid rgba(154, 107, 31, 0.42);
   font-size: 13px;
   color: #6e4e10;
   margin: 14px 0;
 }
 .draft-note svg {
   flex: none;
-  stroke: #8a6216;
+  stroke: #7a5713;
   margin-top: 2px;
 }
 .contact-grid {
@@ -1309,19 +1336,19 @@ input[type="range"]:disabled {
   align-items: flex-start;
   max-width: 380px;
   width: 100%;
-  background: var(--ink);
+  background: var(--brand);
   color: var(--paper);
   border-radius: 14px;
   padding: 12px 14px;
   box-shadow: var(--shadow-2);
-  border-left: 4px solid var(--info);
+  border-left: 4px solid var(--pink);
   animation: rise 0.25s ease both;
 }
 .toast.success {
-  border-left-color: var(--success);
+  border-left-color: #7fd39a;
 }
 .toast.error {
-  border-left-color: var(--terracotta);
+  border-left-color: #ff9a8f;
 }
 .toast b {
   font-size: 14px;
@@ -1329,19 +1356,19 @@ input[type="range"]:disabled {
 }
 .toast p {
   font-size: 13px;
-  color: rgba(246, 243, 237, 0.72);
+  color: rgba(242, 238, 226, 0.8);
 }
 .toast button {
   background: transparent;
   border: 0;
-  color: rgba(246, 243, 237, 0.72);
+  color: rgba(242, 238, 226, 0.8);
   cursor: pointer;
   padding: 4px;
   border-radius: 6px;
 }
 .toast-act {
   margin-top: 6px;
-  background: var(--terracotta) !important;
+  background: var(--pink) !important;
   color: var(--ink) !important;
   border-radius: 8px;
   padding: 6px 12px !important;
@@ -1411,7 +1438,7 @@ input[type="range"]:disabled {
   touch-action: pan-y;
 }
 .gallery:focus-visible {
-  outline: 3px solid var(--clay);
+  outline: 3px solid var(--brand);
   outline-offset: 2px;
 }
 .gallery-track {
@@ -1476,11 +1503,11 @@ input[type="range"]:disabled {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.6);
-  box-shadow: 0 0 0 1px rgba(36, 35, 33, 0.25);
+  background: rgba(255, 255, 255, 0.65);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.28);
 }
 .gallery-dots button[aria-selected="true"]::after {
-  background: var(--terracotta);
+  background: var(--pink);
   width: 10px;
   height: 10px;
 }
@@ -1488,7 +1515,7 @@ input[type="range"]:disabled {
   position: absolute;
   top: 10px;
   right: 10px;
-  background: rgba(36, 35, 33, 0.72);
+  background: rgba(0, 0, 0, 0.7);
   color: var(--paper);
   font-size: 12px;
   font-weight: 700;

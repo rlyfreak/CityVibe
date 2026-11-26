@@ -1,29 +1,10 @@
-import type { CSSProperties, JSX } from "react";
+import { useState, type CSSProperties, type JSX } from "react";
 
 const P: Record<string, JSX.Element> = {
   search: (
     <>
       <circle cx="11" cy="11" r="7" />
       <path d="M16.5 16.5L21 21" />
-    </>
-  ),
-  image: (
-    <>
-      <rect x="3" y="4" width="18" height="16" rx="2.5" />
-      <circle cx="8.5" cy="9.5" r="1.8" />
-      <path d="M4 17l5-4.5 4 3.5 3-2.5 4 3.5" />
-    </>
-  ),
-  trash: (
-    <>
-      <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />
-      <path d="M10 11v6M14 11v6" />
-    </>
-  ),
-  archive: (
-    <>
-      <rect x="3" y="4" width="18" height="5" rx="1.5" />
-      <path d="M5 9v11h14V9M10 13h4" />
     </>
   ),
   sliders: (
@@ -254,6 +235,25 @@ const P: Record<string, JSX.Element> = {
       <path d="M12 8v4l3 2" />
     </>
   ),
+  image: (
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="2.5" />
+      <circle cx="8.5" cy="9.5" r="1.8" />
+      <path d="M4 17l5-4.5 4 3.5 3-2.5 4 3.5" />
+    </>
+  ),
+  trash: (
+    <>
+      <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />
+      <path d="M10 11v6M14 11v6" />
+    </>
+  ),
+  archive: (
+    <>
+      <rect x="3" y="4" width="18" height="5" rx="1.5" />
+      <path d="M5 9v11h14V9M10 13h4" />
+    </>
+  ),
 };
 
 export function Icon({
@@ -286,21 +286,21 @@ export function Icon({
   );
 }
 
-/* Логотип: терракотовый пин на меловом слое */
-export function Logo({ size = 26 }: { size?: number }) {
+/* Фирменный знак CityVibe.
+   Круглая версия на кремовом фоне читается и на светлой шапке,
+   и на синих поверхностях (сайдбар, подвал, экран входа).
+   Файл: public/brand/logo-round.png */
+export function Logo({ size = 34 }: { size?: number }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return null; // название рядом остаётся, битой картинки не будет
   return (
-    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
-      <rect width="32" height="32" rx="9" fill="#3A3733" />
-      <path
-        d="M4 26c6-6 10-4 14-7s7-2 10-4v11H4z"
-        fill="#F6F3ED"
-        opacity=".28"
-      />
-      <path
-        d="M16 5a7 7 0 0 1 7 7c0 5-7 13-7 13S9 17 9 12a7 7 0 0 1 7-7z"
-        fill="#E65C2F"
-      />
-      <circle cx="16" cy="12" r="3" fill="#F6F3ED" />
-    </svg>
+    <img
+      src={`${import.meta.env.BASE_URL}brand/logo-round.png`}
+      alt=""
+      width={size}
+      height={size}
+      style={{ width: size, height: size }}
+      onError={() => setFailed(true)}
+    />
   );
 }

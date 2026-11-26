@@ -99,15 +99,15 @@ export default function LoginPage() {
             left: 0,
             right: 0,
             bottom: 0,
-            opacity: 0.2,
+            opacity: 0.22,
           }}
           aria-hidden="true"
         >
-          <path d="M0 90 Q 150 40 300 80 T 600 70 V120 H0 Z" fill="#F6F3ED" />
+          <path d="M0 90 Q 150 40 300 80 T 600 70 V120 H0 Z" fill="#f2eee2" />
           <path
             d="M40 80 C 200 30, 400 100, 560 50"
             fill="none"
-            stroke="#E65C2F"
+            stroke="#df8aa7"
             strokeWidth="3"
             strokeDasharray="2 12"
             strokeLinecap="round"
