@@ -78,7 +78,7 @@ internal static class ApiProblems
         return Build(context, status, code, title);
     }
 
-    private static ObjectResult ToResult(ProblemDetails problem)
+    internal static ObjectResult ToResult(ProblemDetails problem)
     {
         var result = new ObjectResult(problem)
         {

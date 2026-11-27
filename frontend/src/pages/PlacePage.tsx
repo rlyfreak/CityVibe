@@ -1,6 +1,6 @@
 /* Карточка места: PlaceDetailsDto, медиа из API, mapUrl из контракта. */
 import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import { usePlace, usePlaces, useCategories } from "../shared/api/queries";
 import { ApiError } from "../shared/api/client";
 import { ERR } from "../shared/api/types";
@@ -22,7 +22,10 @@ import { Gallery } from "../shared/ui/Gallery";
 
 export default function PlacePage() {
   const { slug = "" } = useParams();
-  const nav = useNavigate();
+  const { state } = useLocation();
+  const catalogSearch = typeof state?.catalogSearch === "string" && state.catalogSearch.startsWith("?")
+    ? state.catalogSearch
+    : "";
   const toast = useToast();
   const { data: p, isPending, error } = usePlace(slug);
   const { data: cats } = useCategories();
@@ -78,16 +81,11 @@ export default function PlacePage() {
       }
     }
   };
-  const back = () => {
-    if (history.length > 2) nav(-1);
-    else nav("/places");
-  };
-
   return (
     <div className="container">
-      <button className="backlink" onClick={back}>
+      <Link className="backlink" to={{ pathname: "/places", search: catalogSearch }}>
         <Icon name="chevron-left" size={16} /> К каталогу
-      </button>
+      </Link>
       <div className="place-layout">
         <article>
           <div className="place-hero-art">

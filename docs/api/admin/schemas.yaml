@@ -186,6 +186,7 @@ PlaceDraftInput:
         $ref: '#/ContentSourceInput'
     media:
       type: array
+      description: В BE-03 допускается только пустой массив. Непустой массив возвращает 400 VALIDATION_ERROR.
       items:
         $ref: '#/RevisionMediaDto'
 

@@ -1,11 +1,17 @@
 
 using CityVibe.Api.Common.Errors;
 using CityVibe.Api.Common.Http;
+using CityVibe.Api.Features.Catalog;
+using CityVibe.Api.Features.Identity;
 using CityVibe.Api.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
 
-var builder = WebApplication.CreateBuilder(args);
+var provisionStaff = args.Length > 0
+    && args[0] == "provision-staff";
+
+var builder = WebApplication.CreateBuilder(
+    provisionStaff ? Array.Empty<string>() : args);
 
 builder.Services.AddControllers()
     .ConfigureApiBehaviorOptions(options =>
@@ -40,7 +46,17 @@ builder.Services
             await db.Database.CanConnectAsync(cancellationToken) &&
             !(await db.Database.GetPendingMigrationsAsync(cancellationToken)).Any());
 
+builder.Services.AddCityVibeIdentity(builder.Environment);
+builder.Services.AddAdminCatalog();
 var app = builder.Build();
+if (provisionStaff)
+{
+    Environment.ExitCode =
+        await StaffProvisioning.RunAsync(app.Services, args);
+
+    await app.DisposeAsync();
+    return;
+}
 
 app.UseTrustedForwarding();
 
@@ -85,6 +101,9 @@ app.UseStatusCodePages(async statusContext =>
 
 app.UseRouting();
 app.UsePublicApiRateLimiting();
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseMiddleware<AdminCsrfMiddleware>();
 
 if (app.Environment.IsDevelopment())
 {

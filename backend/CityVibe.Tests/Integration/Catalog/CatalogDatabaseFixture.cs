@@ -127,6 +127,14 @@ public sealed class CatalogDatabaseFixture : IAsyncLifetime
         command.Parameters.AddRange(parameters);
         await command.ExecuteNonQueryAsync();
     }
+    internal HttpClient CreateClient(
+    WebApplicationFactoryClientOptions options)
+    {
+        var factory = _factory ?? throw new InvalidOperationException(
+            "Test application is not initialized.");
+
+        return factory.CreateClient(options);
+    }
 
     private async Task VerifyDatabaseAsync(DbConnection connection)
     {

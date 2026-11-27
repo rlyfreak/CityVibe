@@ -13,7 +13,7 @@
    Компоненты не обращаются к API напрямую — только через эти хуки,
    поэтому mock и реальный backend взаимозаменяемы.
    ============================================================ */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   useMutation,
   useQuery,
@@ -25,15 +25,13 @@ import {
 import { api, ApiError, USE_MOCKS } from "./client";
 import { retryRule } from "./queries";
 import { loadFixtures, getActorDirectory, type ActorInfo } from "./fixtures";
+import { can } from "./permissions";
 import {
   ERR,
   type EntityKind,
-  type Role,
-  type CurrentUserDto,
-  type AdminPlaceDto,
+  type AdminCatalogItem,
   type PlaceRevisionDto,
   type CollectionRevisionDto,
-  type PagedResponse,
   type PlaceRevisionInput,
   type CollectionRevisionInput,
 } from "./types";
@@ -48,32 +46,7 @@ export const ENT_PATH = { place: "places", collection: "collections" } as const;
 export type AnyRevision = PlaceRevisionDto | CollectionRevisionDto;
 export type { ActorInfo };
 
-/* ============================================================
-   Полномочия
-   Editor    — создание, правка, отправка черновика.
-   Moderator — всё выше + очередь модерации (take/approve/reject/publish).
-   Admin     — всё выше + удаление и журнал.
-   ============================================================ */
-
-export const ENFORCE_AUTHOR_SEPARATION = false;
-
-export const hasRole = (user: CurrentUserDto | undefined, ...roles: Role[]) =>
-  !!user && user.roles.some((role) => roles.includes(role));
-
-export const can = {
-  author: (u?: CurrentUserDto) => hasRole(u, "Editor", "Moderator", "Admin"),
-  submit: (u?: CurrentUserDto) => hasRole(u, "Editor", "Moderator", "Admin"),
-  moderate: (u?: CurrentUserDto) => hasRole(u, "Moderator", "Admin"),
-  queue: (u?: CurrentUserDto) => hasRole(u, "Moderator", "Admin"),
-  suspend: (u?: CurrentUserDto) => hasRole(u, "Editor", "Moderator", "Admin"),
-  restore: (u?: CurrentUserDto) => hasRole(u, "Editor", "Moderator", "Admin"),
-  remove: (u?: CurrentUserDto) => hasRole(u, "Admin"),
-  audit: (u?: CurrentUserDto) => hasRole(u, "Admin"),
-  reset: (u?: CurrentUserDto) => hasRole(u, "Admin"),
-  editDraft: (u?: CurrentUserDto, authorId?: string | null) =>
-    hasRole(u, "Moderator", "Admin") ||
-    (hasRole(u, "Editor") && !!u && !!authorId && u.id === authorId),
-};
+export { can, hasRole } from "./permissions";
 
 /* Инвалидация кэша после мутации.
    invalidateQueries помечает кэш как stale, но не обновляет его немедленно.
@@ -127,8 +100,8 @@ export function useAdminEntity(kind: EntityKind, id: string | undefined) {
     enabled: !!id,
     staleTime: 30_000,
     retry: retryRule,
-    queryFn: async ({ signal }): Promise<AdminPlaceDto | null> => {
-      for (let page = 1; page <= 5; page++) {
+    queryFn: async ({ signal }): Promise<AdminCatalogItem | null> => {
+      for (let page = 1; page <= 1000; page++) {
         const res = await api.adminList(
           ENT_PATH[kind],
           new URLSearchParams({ page: String(page), page_size: "50" }),
@@ -147,9 +120,7 @@ export function useAdminEntity(kind: EntityKind, id: string | undefined) {
    Ревизии
    ============================================================ */
 
-/* Одна ревизия + её ETag.
-   ВАЖНО: staleTime: 0 гарантирует, что fetchQuery всегда будет 
-   проверять актуальность версии на сервере перед мутацией. */
+/* Одна ревизия и её ETag. */
 export function revisionQuery(kind: EntityKind, id: string | null) {
   return {
     queryKey: ["rev", id ?? "none"],
@@ -161,14 +132,14 @@ export function revisionQuery(kind: EntityKind, id: string | null) {
       return res // Возвращает { data: AnyRevision, etag: string | null }
     },
     enabled: !!id,
-    staleTime: 0, // Всегда проверяем версию для предотвращения конфликтов
+    staleTime: 0,
     retry: retryRule,
   }
 }
 
-/* AdminPlaceDto не содержит названия и автора — добираем ревизии.
+/* AdminCatalogItem не содержит названия и автора — добираем ревизии.
    Запросы идут параллельно и переиспользуют общий кэш. */
-export function useHydratedRows(kind: EntityKind, rows: AdminPlaceDto[]) {
+export function useHydratedRows(kind: EntityKind, rows: AdminCatalogItem[]) {
   const results = useQueries({
     queries: rows.map((row) => revisionQuery(kind, row.latestRevisionId)),
   });
@@ -216,7 +187,15 @@ export function useRevisionTitles(
   return titles;
 }
 
-/* Контроллер одной ревизии с гарантией актуального ETag перед сохранением */
+export function requireRevisionEtag(etag: string | null): string {
+  if (etag) return etag;
+  throw new ApiError({
+    type: "about:blank", title: "Сервер не вернул ETag ревизии",
+    status: 428, code: ERR.PRECONDITION, traceId: "",
+  });
+}
+
+/* Запись использует ETag той версии, на которой основана форма. */
 export function useRevision(kind: EntityKind, id: string) {
   const qc = useQueryClient()
   const query = useQuery(revisionQuery(kind, id || null))
@@ -225,6 +204,7 @@ export function useRevision(kind: EntityKind, id: string) {
 
   /* '' | 'stale' (412/428) | 'immutable' (409) | 'access' (403) */
   const [conflict, setConflict] = useState<"" | "stale" | "immutable" | "access">("")
+  useEffect(() => setConflict(""), [id]);
 
   const onError = (error: unknown) => {
     if (!(error instanceof ApiError)) return
@@ -239,51 +219,21 @@ export function useRevision(kind: EntityKind, id: string) {
     invalidateAfter(qc, [id])
   }
 
-  /* Прямой вызов API без кэша React Query — гарантирует свежий ETag */
-  const fetchFreshEtag = async (): Promise<string> => {
-    const res =
-      kind === "place"
-        ? await api.getPlaceRevision(id)
-        : await api.getCollectionRevision(id)
-    
-    if (!res.etag) {
-      throw new Error("Сервер не вернул ETag ревизии")
-    }
-    
-    // Логируем для отладки
-    console.log(`[useRevision] Получен свежий ETag: ${res.etag} для ${id}`)
-    
-    return res.etag
-  }
-
   const save = useMutation({
-    mutationFn: async (body: PlaceRevisionInput | CollectionRevisionInput) => {
-      // ГАРАНТИЯ: делаем прямой запрос к API, минуя кэш React Query
-      const currentEtag = await fetchFreshEtag()
-      
-      console.log(`[useRevision] Отправляем PUT с If-Match: ${currentEtag}`)
-      
-      return kind === "place"
-        ? api.putPlaceRevision(id, body as PlaceRevisionInput, currentEtag)
-        : api.putCollectionRevision(id, body as CollectionRevisionInput, currentEtag)
-    },
+    mutationFn: ({ body, etag }: { body: PlaceRevisionInput | CollectionRevisionInput; etag: string | null }) =>
+      kind === "place"
+        ? api.putPlaceRevision(id, body as PlaceRevisionInput, requireRevisionEtag(etag))
+        : api.putCollectionRevision(id, body as CollectionRevisionInput, requireRevisionEtag(etag)),
     onSuccess: apply,
     onError,
-  })
+  });
 
   const act = useMutation({
-    mutationFn: async (v: { action: string; reason?: string; etag?: string }) => {
-      // Для переходов также гарантируем свежий ETag, если он не передан явно
-      const currentEtag = v.etag ?? await fetchFreshEtag()
-      
-      console.log(`[useRevision] Отправляем ${v.action} с If-Match: ${currentEtag}`)
-      
-      return api.transition(REV_PATH[kind], id, v.action, currentEtag, v.reason)
-    },
+    mutationFn: (v: { action: string; reason?: string; etag: string | null }) =>
+      api.transition(REV_PATH[kind], id, v.action, requireRevisionEtag(v.etag), v.reason),
     onSuccess: apply,
     onError,
-  })
-
+  });
   return {
     rev,
     etag,
@@ -292,9 +242,10 @@ export function useRevision(kind: EntityKind, id: string) {
     setConflict,
     save,
     act,
-    reload: () => {
-      setConflict("")
-      return query.refetch()
+    reload: async () => {
+      const result = await query.refetch()
+      if (result.isSuccess) setConflict("")
+      return result
     },
     busy: save.isPending || act.isPending,
   }
@@ -349,7 +300,7 @@ export function useEntityAction(kind: EntityKind) {
         if (!old || !old.items) return old
         return {
           ...old,
-          items: old.items.map((row: AdminPlaceDto) =>
+          items: old.items.map((row: AdminCatalogItem) =>
             row.id === v.id
               ? { ...row, status: v.action === 'suspend' ? 'SUSPENDED' : 'ACTIVE' }
               : row
@@ -402,7 +353,7 @@ export function useRemoveEntity(kind: EntityKind) {
         if (!old || !old.items) return old
         return {
           ...old,
-          items: old.items.map((row: AdminPlaceDto) =>
+          items: old.items.map((row: AdminCatalogItem) =>
             row.id === v.id
               ? { ...row, status: v.action === 'archive' ? 'ARCHIVED' : 'ACTIVE' }
               : row
@@ -440,7 +391,7 @@ export function useQueue(params: URLSearchParams) {
   return useQuery({
     queryKey: ["admin", "queue", params.toString()],
     queryFn: ({ signal }) => api.queue(params, signal),
-    enabled: can.queue(me),
+    enabled: USE_MOCKS && can.queue(me),
     placeholderData: keepPreviousData,
     retry: retryRule,
     staleTime: 10_000,
@@ -452,7 +403,7 @@ export function useAudit(params: URLSearchParams) {
   return useQuery({
     queryKey: ["admin", "audit", params.toString()],
     queryFn: ({ signal }) => api.audit(params, signal),
-    enabled: can.audit(me),
+    enabled: USE_MOCKS && can.audit(me),
     placeholderData: keepPreviousData,
     retry: retryRule,
   });

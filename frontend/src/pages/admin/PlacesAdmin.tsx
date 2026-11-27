@@ -1,7 +1,7 @@
 /* ============================================================
    Список мест.
    Поиск и фильтр статуса — на сервере, сортировка и «виды» — на клиенте.
-   Названия и авторы приходят из ревизий (AdminPlaceDto их не содержит),
+   Названия и авторы приходят из ревизий (AdminCatalogItem их не содержит),
    имена участников — из справочника useActors.
    ETag показываем только в «Подробностях»: это техническая версия,
    а не информация для редактора.
@@ -9,7 +9,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { ApiError } from "../../shared/api/client";
+import { ApiError, USE_MOCKS } from "../../shared/api/client";
 import {
   useMe,
   useAdminList,
@@ -48,7 +48,7 @@ import {
   Spinner,
 } from "../../shared/ui/bits";
 import { useToast } from "../../shared/ui/Toasts";
-import type { AdminPlaceDto, PlaceRevisionDto } from "../../shared/api/types";
+import type { AdminCatalogItem, PlaceRevisionDto } from "../../shared/api/types";
 
 type View = {
   q: string;
@@ -78,7 +78,7 @@ const BUILTIN = [
 const VIEWS_KEY = "cv.admin.views.places.v2";
 /* Для модалки держим и объект, и его название — чтобы не показывать UUID */
 type ActionTarget = {
-  row: AdminPlaceDto;
+  row: AdminCatalogItem;
   title: string;
   kind: "suspend" | "restore" | "archive" | "unarchive";
 };
@@ -256,7 +256,7 @@ export default function PlacesAdmin() {
     );
   };
 
-  const createRevision = async (row: AdminPlaceDto) => {
+  const createRevision = async (row: AdminCatalogItem) => {
     if (!row.latestRevisionId) {
       toast.push("error", "Нет базовой версии");
       return;
@@ -416,7 +416,7 @@ export default function PlacesAdmin() {
         </button>
       </div>
 
-      {selected.size > 0 && can.suspend(me) && (
+      {selected.size > 0 && USE_MOCKS && can.suspend(me) && (
         <div className="adm-bulk">
           <b>Выбрано: {selected.size}</b>
           <span className="grow" />
@@ -463,7 +463,7 @@ export default function PlacesAdmin() {
         <div className="card adm-table" role="table" aria-label="Места">
           <div className="adm-row head" role="row">
             <span role="columnheader">
-              {can.suspend(me) && (
+              {USE_MOCKS && can.suspend(me) && (
                 <input
                   className="adm-check"
                   type="checkbox"
@@ -488,7 +488,7 @@ export default function PlacesAdmin() {
               key={row.id}
             >
               <span className="adm-cell" role="cell">
-                {can.suspend(me) && (
+                {USE_MOCKS && can.suspend(me) && (
                   <input
                     className="adm-check"
                     type="checkbox"
@@ -539,10 +539,7 @@ export default function PlacesAdmin() {
                     <Icon name="edit" size={15} /> Открыть
                   </Link>
                 )}
-                {can.moderate(me) &&
-                  row.latestRevisionId &&
-                  row.latestRevisionStatus !== "DRAFT" &&
-                  row.status !== "ARCHIVED" && (
+                {can.author(me) && row.latestRevisionId && (
                     <button
                       className="adm-icon-btn"
                       title="Новая версия"
@@ -553,7 +550,7 @@ export default function PlacesAdmin() {
                       <Icon name="copy" size={15} />
                     </button>
                   )}
-                {can.suspend(me) && row.status === "ACTIVE" && (
+                {USE_MOCKS && can.suspend(me) && row.status === "ACTIVE" && (
                   <button
                     className="adm-icon-btn"
                     title="Скрыть"
@@ -563,7 +560,7 @@ export default function PlacesAdmin() {
                     <Icon name="eye-off" size={15} />
                   </button>
                 )}
-                {can.restore(me) && row.status === "SUSPENDED" && (
+                {USE_MOCKS && rev && can.restore(me, rev.authorId) && row.status === "SUSPENDED" && (
                   <button
                     className="adm-icon-btn"
                     title={
@@ -578,7 +575,7 @@ export default function PlacesAdmin() {
                     <Icon name="restore" size={15} />
                   </button>
                 )}
-                {can.remove(me) && row.status !== "ARCHIVED" && (
+                {USE_MOCKS && can.remove(me) && row.status !== "ARCHIVED" && (
                   <button
                     className="adm-icon-btn"
                     title="Удалить"
@@ -588,7 +585,7 @@ export default function PlacesAdmin() {
                     <Icon name="trash" size={15} />
                   </button>
                 )}
-                {can.remove(me) && row.status === "ARCHIVED" && (
+                {USE_MOCKS && can.remove(me) && row.status === "ARCHIVED" && (
                   <button
                     className="adm-icon-btn"
                     title="Восстановить из архива"

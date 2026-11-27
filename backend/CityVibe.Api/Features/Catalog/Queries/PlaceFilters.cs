@@ -91,7 +91,7 @@ internal static class PlaceFilters
                     slugs.Contains(tag.Slug))));
     }
 
-    private static string EscapeLike(string value)
+    internal static string EscapeLike(string value)
     {
         return value
             .Replace("\\", "\\\\")

@@ -250,9 +250,7 @@ export default function App() {
   return (
     <QueryClientProvider client={client}>
       <ToastProvider>
-        <BrowserRouter
-          future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
-        >
+        <BrowserRouter>
           <ScrollManager />
           <ErrorBoundary>
             <Routes>
