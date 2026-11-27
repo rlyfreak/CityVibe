@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using CityVibe.Api.Features.Catalog.Contracts;
+using CityVibe.Api.Features.Catalog.Moderation;
 using CityVibe.Api.Features.Catalog.Editing;
 using CityVibe.Api.Features.Identity;
 using Microsoft.AspNetCore.Authorization;
@@ -11,11 +12,11 @@ namespace CityVibe.Api.Features.Catalog.Controllers;
 [Authorize(Roles = StaffRoles.AnyStaff)]
 [AdminCatalogProblems]
 [Route("api/v1/admin")]
-public sealed class AdminPlacesController(AdminCatalog catalog) : ControllerBase
+public sealed class AdminPlacesController(AdminCatalog catalog, AdminModeration moderation) : ControllerBase
 {
     [HttpGet("places")]
     public Task<PagedResponse<AdminPlaceDto>> List(
-        [FromQuery] AdminPlaceQueryParameters parameters, CancellationToken ct)
+        [FromQuery] AdminCatalogQueryParameters parameters, CancellationToken ct)
         => catalog.ListAsync(parameters, ct);
 
     [HttpPost("places")]
@@ -50,6 +51,75 @@ public sealed class AdminPlacesController(AdminCatalog catalog) : ControllerBase
         var revision = await catalog.UpdateRevisionAsync(id, request, AuthorId, IfMatch, ct);
         Response.Headers.ETag = revision.ETag;
         return revision.Describe();
+    }
+
+    [HttpPost("place-revisions/{id}/{operation}")]
+    public async Task<ActionResult<PlaceRevisionDto>> TransitionRevision(
+    Guid id,
+    string operation,
+    ModerationRequest request,
+    CancellationToken ct)
+    {
+        var transition = ModerationTransition.Resolve(operation);
+
+        if (!User.IsInRole(transition.RequiredRole))
+        {
+            throw new CatalogEditException(
+                CatalogEditError.AccessDenied);
+        }
+
+        var revision = await moderation.TransitionAsync(
+            id,
+            transition,
+            AuthorId,
+            request.Reason,
+            IfMatch,
+            HttpContext.TraceIdentifier,
+            ct);
+
+        Response.Headers.ETag = revision.ETag;
+
+        return revision.Describe();
+    }
+
+    [HttpPost("places/{id}/suspend")]
+    [Authorize(Roles = StaffRoles.Moderator + "," + StaffRoles.Admin)]
+    public async Task<ActionResult<AdminPlaceDto>> Suspend(
+    Guid id,
+    SuspendRequest request,
+    CancellationToken ct)
+    {
+        var place = await moderation.SuspendAsync(
+            id,
+            AuthorId,
+            request.Reason,
+            IfMatch,
+            HttpContext.TraceIdentifier,
+            ct);
+
+        Response.Headers.ETag = place.Etag;
+
+        return place;
+    }
+
+    [HttpPost("places/{id}/restore")]
+    [Authorize(Roles = StaffRoles.Moderator)]
+    public async Task<ActionResult<AdminPlaceDto>> Restore(
+        Guid id,
+        RestoreRequest request,
+        CancellationToken ct)
+    {
+        var place = await moderation.RestoreAsync(
+            id,
+            request,
+            AuthorId,
+            IfMatch,
+            HttpContext.TraceIdentifier,
+            ct);
+
+        Response.Headers.ETag = place.Etag;
+
+        return place;
     }
 
     private Guid AuthorId => Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id)

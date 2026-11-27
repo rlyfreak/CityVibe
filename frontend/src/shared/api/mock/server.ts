@@ -437,6 +437,7 @@ function validatePlaceForSubmit(r: PlaceRev) {
   if (!r.address?.trim()) errors.address = ["Обязательное поле"];
   if (!r.description?.trim()) errors.description = ["Обязательное поле"];
   if (!r.categoryId) errors.categoryId = ["Выберите категорию"];
+  if (!isHttps(r.mapUrl)) errors.mapUrl = ["Укажите корректную HTTPS-ссылку для отправки"];
   if (!r.priceType) errors.priceType = ["Укажите тип цены"];
   if (!r.checkedAt) errors.checkedAt = ["Укажите дату проверки"];
   if (!r.sources.length || !r.sources[0].sourceUrl)
@@ -1079,9 +1080,7 @@ export async function handleMock(req: MockReq): Promise<MockRes> {
         );
         saveDb(db);
         const location = `/api/v1/admin/${kind}-revisions/${rev.id}`;
-        return kind === "place"
-          ? created(adminEntityDto(entity, [rev]), { Location: location })
-          : created(K.dto(db, rev), { Location: location, ETag: etag(rev) });
+        return created(adminEntityDto(entity, [rev]), { Location: location });
       }
 
       if (method === "POST" && seg[3] === "revisions") {

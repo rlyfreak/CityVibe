@@ -10,7 +10,7 @@ namespace CityVibe.Api.Features.Catalog.Queries;
 internal static class AdminPlaceQuery
 {
     public static async Task<PagedResponse<AdminPlaceDto>> ListAsync(
-        AppDbContext db, AdminPlaceQueryParameters parameters, CancellationToken ct)
+        AppDbContext db, AdminCatalogQueryParameters parameters, CancellationToken ct)
     {
         var status = parameters.Status switch
         {

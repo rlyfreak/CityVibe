@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { api, ApiError } from "../../shared/api/client";
+import { api, ApiError, USE_MOCKS } from "../../shared/api/client";
 import {
   useMe,
   useAdminList,
@@ -18,7 +18,6 @@ import {
   invalidateAfter,
 } from "../../shared/api/admin";
 import { MediaManager } from "../../shared/ui/MediaManager";
-import { useConfig } from "../../shared/api/queries";
 import { fmtDate, fmtDateTime, plural, shortId } from "../../shared/lib";
 import { Icon } from "../../shared/ui/icons";
 import {
@@ -243,7 +242,7 @@ export function CollectionsAdmin() {
                     <Icon name="restore" size={15} />
                   </button>
                 )}
-                {can.remove(me) && row.status !== "ARCHIVED" && (
+                {USE_MOCKS && can.remove(me) && row.status !== "ARCHIVED" && (
                   <button
                     className="adm-icon-btn"
                     title="Удалить"
@@ -253,7 +252,7 @@ export function CollectionsAdmin() {
                     <Icon name="trash" size={15} />
                   </button>
                 )}
-                {can.remove(me) && row.status === "ARCHIVED" && (
+                {USE_MOCKS && can.remove(me) && row.status === "ARCHIVED" && (
                   <button
                     className="adm-icon-btn"
                     title="Восстановить"
@@ -313,6 +312,7 @@ const emptyColl = (): CollectionRevisionInput & { slug: string } => ({
   slug: "",
   title: "",
   description: "",
+  reviewDueAt: null,
   items: [],
   media: [],
 });
@@ -323,7 +323,6 @@ export function CollectionEditor({ create = false }: { create?: boolean }) {
   const qc = useQueryClient();
   const toast = useToast();
   const { data: me } = useMe();
-  const { data: config } = useConfig();
   const r = useRevision("collection", create ? "" : revId);
   const newRev = useNewRevision("collection");
   const entityAction = useEntityAction("collection");
@@ -352,6 +351,7 @@ export function CollectionEditor({ create = false }: { create?: boolean }) {
       slug: entity.data?.slug ?? "",
       title: rev.title ?? "",
       description: rev.description ?? "",
+      reviewDueAt: rev.reviewDueAt,
       items: [...rev.items].sort((a, b) => a.position - b.position),
       media: rev.media ?? [],
     });
@@ -411,10 +411,14 @@ export function CollectionEditor({ create = false }: { create?: boolean }) {
     etag: string | null;
   } | null> => {
     const e: Record<string, string> = {};
-    if (create && !/^[a-z0-9-]{3,60}$/.test(form.slug))
-      e.slug = "3–60 символов: латиница, цифры, дефис";
-    if (form.title.length > 150) e.title = "До 150 символов";
-    if (form.description.length > 1000) e.description = "До 1000 символов";
+    const slug = form.slug.trim();
+    const slugPattern = USE_MOCKS ? /^[a-z0-9-]{3,60}$/ : /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+    if (create && (slug.length > 100 || !slugPattern.test(slug)))
+      e.slug = "Используйте латиницу, цифры и одиночные дефисы между словами";
+    if (!form.title.trim()) e.title = "Введите заголовок";
+    else if (form.title.length > 150) e.title = "До 150 символов";
+    const descriptionMax = USE_MOCKS ? 1000 : 2000;
+    if (form.description.length > descriptionMax) e.description = `До ${descriptionMax} символов`;
     setErrors(e);
     if (Object.keys(e).length) {
       toast.push("error", "Проверьте поля формы");
@@ -423,22 +427,22 @@ export function CollectionEditor({ create = false }: { create?: boolean }) {
     const body: CollectionRevisionInput = {
       title: form.title.trim(),
       description: form.description.trim(),
+      reviewDueAt: form.reviewDueAt,
       items: reindex(form.items),
-      media: form.media.slice(0, 1),
+      ...(USE_MOCKS ? { media: form.media?.slice(0, 1) ?? [] } : {}),
     };
     try {
       if (create) {
         setCreating(true);
         const res = await api.createCollection({
-          cityId: config?.city.id ?? "",
-          slug: form.slug.trim(),
+          slug,
           revision: body,
         });
-        qc.setQueryData(["rev", res.data.id], res);
-        invalidateAfter(qc, [res.data.id]);
+        const revisionId = res.data.latestRevisionId;
+        invalidateAfter(qc, revisionId ? [revisionId] : []);
         toast.push("success", "Подборка создана");
-        nav(`/admin/revisions/collection/${res.data.id}`, { replace: true });
-        return res;
+        nav(revisionId ? `/admin/revisions/collection/${revisionId}` : "/admin/collections", { replace: true });
+        return null;
       }
       const res = await r.save.mutateAsync({ body, etag: snapshot?.etag ?? null });
       setDirty(false);
@@ -550,7 +554,7 @@ export function CollectionEditor({ create = false }: { create?: boolean }) {
                   className="input"
                   value={form.slug}
                   onChange={(e) => set({ slug: e.target.value.toLowerCase() })}
-                  maxLength={60}
+                  maxLength={USE_MOCKS ? 60 : 100}
                   placeholder="quiet-weekend"
                 />
               </Field>
@@ -569,19 +573,32 @@ export function CollectionEditor({ create = false }: { create?: boolean }) {
                 className="input"
                 value={form.description}
                 onChange={(e) => set({ description: e.target.value })}
-                maxLength={1000}
+                maxLength={USE_MOCKS ? 1000 : 2000}
                 disabled={readOnly}
               />
             </Field>
+            {!USE_MOCKS && (
+              <Field label="Проверить до (UTC)" error={errors.reviewDueAt}>
+                <input
+                  className="input"
+                  type="datetime-local"
+                  value={form.reviewDueAt?.slice(0, 16) ?? ""}
+                  onChange={(e) => set({ reviewDueAt: e.target.value ? `${e.target.value}:00Z` : null })}
+                  disabled={readOnly}
+                />
+              </Field>
+            )}
           </section>
-          <MediaManager
-            value={form.media}
-            onChange={(media) => set({ media: media.slice(0, 1) })}
-            max={1}
-            disabled={readOnly}
-            title="Обложка"
-            hint="Одно изображение для списка подборок и её страницы."
-          />
+          {USE_MOCKS && (
+            <MediaManager
+              value={form.media ?? []}
+              onChange={(media) => set({ media: media.slice(0, 1) })}
+              max={1}
+              disabled={readOnly}
+              title="Обложка"
+              hint="Одно изображение для списка подборок и её страницы."
+            />
+          )}
           <section className="card adm-block">
             <h3>
               Состав и порядок · {form.items.length}{" "}
@@ -759,7 +776,7 @@ export function CollectionEditor({ create = false }: { create?: boolean }) {
               className="btn btn-primary"
               onClick={save}
               disabled={
-                readOnly || busy || (!dirty && !create) || (create && !config)
+                readOnly || busy || (!dirty && !create)
               }
             >
               {busy ? <Spinner size={16} /> : <Icon name="save" size={16} />}

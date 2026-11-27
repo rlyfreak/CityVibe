@@ -22,6 +22,74 @@ namespace CityVibe.Api.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("CityVibe.Api.Features.Catalog.Entities.AuditLogEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("action");
+
+                    b.Property<Guid?>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<string>("AfterState")
+                        .HasColumnType("text")
+                        .HasColumnName("after_state");
+
+                    b.Property<string>("BeforeState")
+                        .HasColumnType("text")
+                        .HasColumnName("before_state");
+
+                    b.Property<Guid?>("EntityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("entity_id");
+
+                    b.Property<string>("EntityType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("entity_type");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("RequestId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("request_id");
+
+                    b.Property<Guid?>("RevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("revision_id");
+
+                    b.Property<DateTimeOffset>("Timestamp")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("timestamp");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Timestamp");
+
+                    b.HasIndex("Action", "Timestamp");
+
+                    b.HasIndex("ActorId", "Timestamp");
+
+                    b.HasIndex("EntityId", "Timestamp");
+
+                    b.HasIndex("RevisionId", "Action");
+
+                    b.ToTable("audit_log", (string)null);
+                });
+
             modelBuilder.Entity("CityVibe.Api.Features.Catalog.Entities.Category", b =>
                 {
                     b.Property<Guid>("Id")
@@ -134,6 +202,143 @@ namespace CityVibe.Api.Infrastructure.Persistence.Migrations
                             IsActive = true,
                             Name = "Белгород",
                             Slug = "belgorod"
+                        });
+                });
+
+            modelBuilder.Entity("CityVibe.Api.Features.Catalog.Entities.Collection", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("PublishedRevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("published_revision_id");
+
+                    b.Property<long>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("row_version");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("slug");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Slug")
+                        .IsUnique();
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("Id", "PublishedRevisionId");
+
+                    b.ToTable("collections", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_collections_row_version", "row_version > 0");
+
+                            t.HasCheckConstraint("ck_collections_status", "status IN ('ACTIVE', 'SUSPENDED', 'ARCHIVED')");
+                        });
+                });
+
+            modelBuilder.Entity("CityVibe.Api.Features.Catalog.Entities.CollectionRevision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AuthorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("author_id");
+
+                    b.Property<Guid>("CollectionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("collection_id");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("description");
+
+                    b.Property<DateTimeOffset?>("ReviewDueAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("review_due_at");
+
+                    b.Property<int>("RevisionNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("revision_no");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("title");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CollectionId", "RevisionNo")
+                        .IsUnique();
+
+                    b.HasIndex("Status", "ReviewDueAt");
+
+                    b.ToTable("collection_revisions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_collection_revisions_revision_no", "revision_no > 0");
+
+                            t.HasCheckConstraint("ck_collection_revisions_status", "status IN (\r\n    'DRAFT', 'PENDING_REVIEW', 'UNDER_REVIEW',\r\n    'APPROVED', 'NEEDS_INFO', 'REJECTED',\r\n    'PUBLISHED', 'SUPERSEDED'\r\n)");
+
+                            t.HasCheckConstraint("ck_collection_revisions_version", "version > 0");
+                        });
+                });
+
+            modelBuilder.Entity("CityVibe.Api.Features.Catalog.Entities.CollectionRevisionItem", b =>
+                {
+                    b.Property<Guid>("RevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("revision_id");
+
+                    b.Property<Guid>("PlaceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("place_id");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.HasKey("RevisionId", "PlaceId");
+
+                    b.HasIndex("PlaceId");
+
+                    b.HasIndex("RevisionId", "Position")
+                        .IsUnique();
+
+                    b.ToTable("collection_revision_items", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_collection_revision_items_position", "position >= 0");
                         });
                 });
 
@@ -692,6 +897,39 @@ namespace CityVibe.Api.Infrastructure.Persistence.Migrations
                     b.HasKey("UserId", "LoginProvider", "Name");
 
                     b.ToTable("AspNetUserTokens", (string)null);
+                });
+
+            modelBuilder.Entity("CityVibe.Api.Features.Catalog.Entities.Collection", b =>
+                {
+                    b.HasOne("CityVibe.Api.Features.Catalog.Entities.CollectionRevision", null)
+                        .WithMany()
+                        .HasForeignKey("Id", "PublishedRevisionId")
+                        .HasPrincipalKey("CollectionId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("CityVibe.Api.Features.Catalog.Entities.CollectionRevision", b =>
+                {
+                    b.HasOne("CityVibe.Api.Features.Catalog.Entities.Collection", null)
+                        .WithMany()
+                        .HasForeignKey("CollectionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CityVibe.Api.Features.Catalog.Entities.CollectionRevisionItem", b =>
+                {
+                    b.HasOne("CityVibe.Api.Features.Catalog.Entities.Place", null)
+                        .WithMany()
+                        .HasForeignKey("PlaceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CityVibe.Api.Features.Catalog.Entities.CollectionRevision", null)
+                        .WithMany()
+                        .HasForeignKey("RevisionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("CityVibe.Api.Features.Catalog.Entities.ContentSource", b =>

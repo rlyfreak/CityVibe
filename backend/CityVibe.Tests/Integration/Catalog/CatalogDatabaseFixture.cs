@@ -67,6 +67,10 @@ public sealed class CatalogDatabaseFixture : IAsyncLifetime
         };
         _adminConnectionString = builder.ConnectionString;
         builder.Database = _databaseName;
+        // Reuse application connections so repeated requests do not exhaust local TCP ports.
+        builder.Pooling = true;
+        builder.MinPoolSize = 0;
+        builder.MaxPoolSize = 16;
         _testConnectionString = builder.ConnectionString;
 
         try
@@ -180,10 +184,20 @@ public sealed class CatalogDatabaseFixture : IAsyncLifetime
             {
                 if (_databaseCreated)
                 {
+                    ClearTestConnectionPool();
                     await ExecuteAdminAsync($"DROP DATABASE \"{_databaseName}\"");
                     _databaseCreated = false;
                 }
             }
+        }
+    }
+
+    private void ClearTestConnectionPool()
+    {
+        if (_testConnectionString is { } connectionString)
+        {
+            using var connection = new NpgsqlConnection(connectionString);
+            NpgsqlConnection.ClearPool(connection);
         }
     }
 

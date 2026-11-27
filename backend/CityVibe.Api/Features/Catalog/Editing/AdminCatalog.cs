@@ -9,7 +9,7 @@ namespace CityVibe.Api.Features.Catalog.Editing;
 
 public sealed class AdminCatalog(AppDbContext db, TimeProvider clock)
 {
-    internal Task<PagedResponse<AdminPlaceDto>> ListAsync(AdminPlaceQueryParameters parameters, CancellationToken ct)
+    internal Task<PagedResponse<AdminPlaceDto>> ListAsync(AdminCatalogQueryParameters parameters, CancellationToken ct)
         => AdminPlaceQuery.ListAsync(db, parameters, ct);
 
     internal async Task<AdminPlaceDto> CreatePlaceAsync(CreatePlaceRequest request, Guid authorId, CancellationToken ct)

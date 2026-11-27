@@ -225,13 +225,13 @@ export interface CollectionRevisionDto {
 export interface CollectionRevisionInput {
   title: string;
   description: string;
+  reviewDueAt: string | null;
   items: CollectionItemDto[];
-  media: RevisionMediaDto[];
+  media?: RevisionMediaDto[];
 }
 export interface CreateCollectionRequest {
-  cityId: string;
   slug: string;
-  revision: Partial<CollectionRevisionInput>;
+  revision: Pick<CollectionRevisionInput, "title"> & Partial<Omit<CollectionRevisionInput, "title" | "media">>;
 }
 
 /* §28 очередь */

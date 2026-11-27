@@ -106,6 +106,48 @@ test("form writes the full draft, nulls and UTC dates without server-owned field
   assert.ok(saved.sources.every(source => !("id" in source)));
 });
 
+test("map URL is optional for draft saving but required before submission", async context => {
+  const server = await testServer(context, "mock", fixtureFetch);
+  const { api } = await server.ssrLoadModule("/src/shared/api/client.ts");
+  const { placeForm, placePayload, validateDraft, missingForSubmit } =
+    await server.ssrLoadModule("/src/pages/admin/placeForm.ts");
+  const { city } = await api.config();
+  const [category] = await api.categories();
+  const checkedAt = new Date().toISOString();
+  const form = {
+    ...placeForm(), slug: "map-url-regression", name: "Map regression",
+    address: "Белгород, тестовый адрес", description: "Description",
+    categoryId: category.id, checkedAt,
+    sources: [{ sourceUrl: "https://example.com/source", sourceType: "official",
+      checkedAt, evidenceNote: null }],
+  };
+
+  assert.deepEqual(validateDraft(form, true), {});
+  assert.equal(placePayload(form).mapUrl, null);
+  for (const mapUrl of ["", "  ", "http://example.com/map", "https:///map"]) {
+    assert.ok(missingForSubmit({ ...form, mapUrl }).mapUrl);
+  }
+  const complete = { ...form, mapUrl: "https://example.com/map" };
+  assert.deepEqual(missingForSubmit(complete), {});
+
+  await api.login("demo-editor", "demo-editor");
+  const created = await api.createPlace({ cityId: city.id, slug: form.slug, revision: placePayload(form) });
+  const initial = await api.getPlaceRevision(created.data.latestRevisionId);
+  assert.equal(initial.data.status, "DRAFT");
+  assert.equal(initial.data.mapUrl, null);
+  await assert.rejects(
+    api.transition("place-revisions", initial.data.id, "submit", initial.etag),
+    error => error.status === 400 && error.code === "VALIDATION_ERROR" && !!error.fieldErrors().mapUrl,
+  );
+  const unchanged = await api.getPlaceRevision(initial.data.id);
+  assert.equal(unchanged.data.status, "DRAFT");
+  assert.equal(unchanged.etag, initial.etag);
+
+  const saved = await api.putPlaceRevision(initial.data.id, placePayload(complete), unchanged.etag);
+  const submitted = await api.transition("place-revisions", initial.data.id, "submit", saved.etag);
+  assert.equal(submitted.data.status, "PENDING_REVIEW");
+});
+
 test("role matrix keeps Editor, Moderator and Admin distinct, including combined roles", async context => {
   const server = await testServer(context, "mock", fixtureFetch);
   const { can, availableActions } = await server.ssrLoadModule("/src/shared/api/permissions.ts");

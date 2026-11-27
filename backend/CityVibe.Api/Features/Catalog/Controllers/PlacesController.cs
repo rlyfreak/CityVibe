@@ -34,40 +34,12 @@ public sealed class PlacesController(
 
         var total = await query.CountAsync(cancellationToken);
 
-        var rows = await PlaceSorting
+        var items = await PlaceSorting
             .Apply(query, parameters.Sort)
             .Skip((parameters.Page - 1) * parameters.PageSize)
             .Take(parameters.PageSize)
-            .Select(x => new
-            {
-                x.Place.Id,
-                x.Place.Slug,
-                x.Revision.Name,
-                Category = x.Category.Slug,
-                x.Revision.Address,
-                x.Revision.PriceType,
-                x.Revision.PriceMinKopecks,
-                x.Revision.PriceMaxKopecks,
-                x.Revision.DurationMinMinutes,
-                x.Revision.DurationMaxMinutes,
-                x.Revision.CheckedAt
-            })
+            .Select(PublicPlaceSummary.Project)
             .ToArrayAsync(cancellationToken);
-
-        var items = rows.Select(x => new PlaceListItemDto(
-            x.Id,
-            x.Slug,
-            PublicPlaceQuery.Require(x.Name, nameof(x.Name)),
-            x.Category,
-            PublicPlaceQuery.Require(x.Address, nameof(x.Address)),
-            x.PriceType.ToString().ToUpperInvariant(),
-            x.PriceMinKopecks,
-            x.PriceMaxKopecks,
-            x.DurationMinMinutes,
-            x.DurationMaxMinutes,
-            PublicPlaceQuery.Require(x.CheckedAt, nameof(x.CheckedAt)),
-            Array.Empty<MediaDto>()))
-            .ToArray();
 
         return Ok(new PagedResponse<PlaceListItemDto>(
             items,

@@ -67,6 +67,18 @@ export function placePayload({ slug: _slug, ...form }: PlaceForm): PlaceRevision
 const validHttps = (value: string) => /^https:\/\/[^/\s\\]/.test(value) &&
   URL.canParse(value) && !/[\s\\]/.test(value);
 
+export function missingForSubmit(form: PlaceForm): Record<string, string> {
+  const missing: Record<string, string> = {};
+  if (!form.name.trim()) missing.name = "название";
+  if (!form.address.trim()) missing.address = "адрес";
+  if (!form.description.trim()) missing.description = "описание";
+  if (!form.categoryId) missing.categoryId = "категория";
+  if (!form.checkedAt) missing.checkedAt = "дата проверки";
+  if (!form.sources[0]?.sourceUrl) missing.sources = "официальный источник";
+  if (!validHttps(form.mapUrl.trim())) missing.mapUrl = "корректная HTTPS-ссылка на карту";
+  return missing;
+}
+
 function validPrice(form: PlaceForm) {
   const { priceType, priceMinKopecks: min, priceMaxKopecks: max } = form;
   const valid = (value: number | null) => value === null || (Number.isSafeInteger(value) && value >= 0);

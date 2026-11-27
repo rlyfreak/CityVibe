@@ -307,7 +307,7 @@ export const api = {
   createPlace: (body: CreatePlaceRequest) =>
     mutate<AdminPlaceDto>("/admin/places", "POST", body),
   createCollection: (body: CreateCollectionRequest) =>
-    mutate<CollectionRevisionDto>("/admin/collections", "POST", body),
+    mutate<AdminCollectionDto>("/admin/collections", "POST", body),
 
   /* Новая ревизия: baseRevisionId + If-Match самого объекта (§33) */
   newRevision: (

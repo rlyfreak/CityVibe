@@ -27,6 +27,17 @@ public sealed class AppDbContext(
     public DbSet<ContentSource> ContentSources
         => Set<ContentSource>();
 
+    public DbSet<AuditLogEntry> AuditLog
+    => Set<AuditLogEntry>();
+
+    public DbSet<Collection> Collections
+    => Set<Collection>();
+
+    public DbSet<CollectionRevision> CollectionRevisions
+        => Set<CollectionRevision>();
+
+    public DbSet<CollectionRevisionItem> CollectionRevisionItems
+        => Set<CollectionRevisionItem>();
     protected override void OnModelCreating(
         ModelBuilder modelBuilder)
     {
