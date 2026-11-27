@@ -56,7 +56,7 @@ public sealed class AdminModeration(
 
             if (transition.Action is "submit" or "approve" or "publish")
             {
-                await RequireReadyAsync(revision.Id, now, ct);
+                await RequireReadyAsync(revision, now, ct);
             }
 
             if (transition.Action == "publish")
@@ -227,7 +227,7 @@ public sealed class AdminModeration(
 
             var now = clock.GetUtcNow();
 
-            await RequireReadyAsync(revision.Id, now, ct);
+            await RequireReadyAsync(revision, now, ct);
 
             var previous = await ReplacePublicationAsync(place, revision, ct);
 
@@ -317,16 +317,23 @@ public sealed class AdminModeration(
     }
 
     private async Task RequireReadyAsync(
-        Guid revisionId,
+        PlaceRevision revision,
         DateTimeOffset now,
         CancellationToken ct)
     {
         var ready = await PublicPlaceQuery
             .EligibleRevisions(db, now)
-            .AnyAsync(row => row.Revision.Id == revisionId, ct);
+            .AnyAsync(row => row.Revision.Id == revision.Id, ct);
 
         if (!ready)
         {
+            if (revision.MapUrl is null)
+            {
+                throw CatalogEditException.Invalid(
+                    "mapUrl",
+                    "Provide an HTTPS map URL before submitting or publishing.");
+            }
+
             throw CatalogEditException.Invalid(
                 "revision",
                 "Revision is incomplete or its sources are outdated.");

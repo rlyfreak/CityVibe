@@ -40,18 +40,7 @@ import type {
 
   PriceType,
 } from "../../shared/api/types";
-import { emptySource, placeForm, placePayload, validateDraft, type PlaceForm } from "./placeForm";
-
-function missingForSubmit(f: PlaceForm) {
-  const m: string[] = [];
-  if (!f.name.trim()) m.push("название");
-  if (!f.address.trim()) m.push("адрес");
-  if (!f.description.trim()) m.push("описание");
-  if (!f.categoryId) m.push("категория");
-  if (!f.checkedAt) m.push("дата проверки");
-  if (!f.sources[0]?.sourceUrl) m.push("официальный источник");
-  return m;
-}
+import { emptySource, missingForSubmit, placeForm, placePayload, validateDraft, type PlaceForm } from "./placeForm";
 
 export default function PlaceEditor({ create = false }: { create?: boolean }) {
   const { revId = "" } = useParams();
@@ -197,8 +186,11 @@ export default function PlaceEditor({ create = false }: { create?: boolean }) {
   const submit = async () => {
     if (!rev || !can.submit(me, rev.authorId)) return;
     const missing = missingForSubmit(form);
-    if (missing.length) {
-      toast.push("error", "Не хватает данных для отправки", missing.join(", "));
+    if (Object.keys(missing).length) {
+      if (missing.mapUrl) {
+        setErrors((previous) => ({ ...previous, mapUrl: "Укажите корректную HTTPS-ссылку для отправки" }));
+      }
+      toast.push("error", "Не хватает данных для отправки", Object.values(missing).join(", "));
       return;
     }
     const saved = dirty ? await save() : null;
@@ -253,7 +245,7 @@ export default function PlaceEditor({ create = false }: { create?: boolean }) {
 
   const company = (tags ?? []).filter((t) => t.kind === "company");
   const interest = (tags ?? []).filter((t) => t.kind === "interest");
-  const missing = missingForSubmit(form);
+  const missing = Object.values(missingForSubmit(form));
   const canRestore =
     can.restore(me, rev?.authorId) &&
     entity.data?.status === "SUSPENDED" &&
@@ -665,7 +657,7 @@ export default function PlaceEditor({ create = false }: { create?: boolean }) {
               <Field
                 label="Ссылка на карту"
                 error={errors.mapUrl}
-                hint="Пусто — сервер построит по адресу"
+                hint="HTTPS-ссылка обязательна для отправки на модерацию. Черновик можно сохранить без неё."
               >
                 <input
                   className="input"

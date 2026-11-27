@@ -166,6 +166,7 @@ PlaceDraftInput:
       format: uri
       pattern: '^https://'
     mapUrl:
+      description: Допускает null в черновике, но для отправки места на модерацию требуется корректная HTTPS-ссылка.
       type: [string, "null"]
       format: uri
       pattern: '^https://'

@@ -1,4 +1,6 @@
 using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
 using CityVibe.Api.Features.Catalog.Contracts;
 using CityVibe.Api.Features.Catalog.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -341,6 +343,39 @@ public sealed partial class AdminCatalogTests
 
         Assert.False(await db.AuditLog.AnyAsync(
             x => x.RevisionId == draft.Dto.Id));
+    }
+
+    [Fact]
+    public async Task MissingMapUrlReturnsFieldErrorAndCanBeCorrected()
+    {
+        using var author = await Login(await Staff("Editor"));
+        var input = ReadyDraft();
+        input["mapUrl"] = null;
+
+        var place = await Create(author, input);
+        var draft = await ReadRevision(author, place.LatestRevisionId);
+        Assert.Null(draft.Dto.MapUrl);
+
+        using var response = await Moderate(author, draft, "submit");
+        await Status(response, HttpStatusCode.BadRequest);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("VALIDATION_ERROR", problem.GetProperty("code").GetString());
+        Assert.False(string.IsNullOrWhiteSpace(
+            problem.GetProperty("errors").GetProperty("mapUrl")[0].GetString()));
+
+        var current = await ReadRevision(author, draft.Dto.Id);
+        Assert.Equal("DRAFT", current.Dto.Status);
+        Assert.Equal(draft.ETag, current.ETag);
+
+        input["mapUrl"] = "https://example.com/map";
+        var corrected = await ReadRevisionResponse(
+            await Put(author, current, input), HttpStatusCode.OK);
+        Assert.Equal("https://example.com/map", corrected.Dto.MapUrl);
+        var submitted = await ReadRevisionResponse(
+            await Moderate(author, corrected, "submit"), HttpStatusCode.OK);
+
+        Assert.Equal("PENDING_REVIEW", submitted.Dto.Status);
     }
 
     [Fact]

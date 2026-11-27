@@ -437,6 +437,7 @@ function validatePlaceForSubmit(r: PlaceRev) {
   if (!r.address?.trim()) errors.address = ["Обязательное поле"];
   if (!r.description?.trim()) errors.description = ["Обязательное поле"];
   if (!r.categoryId) errors.categoryId = ["Выберите категорию"];
+  if (!isHttps(r.mapUrl)) errors.mapUrl = ["Укажите корректную HTTPS-ссылку для отправки"];
   if (!r.priceType) errors.priceType = ["Укажите тип цены"];
   if (!r.checkedAt) errors.checkedAt = ["Укажите дату проверки"];
   if (!r.sources.length || !r.sources[0].sourceUrl)
