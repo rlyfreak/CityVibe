@@ -4,6 +4,7 @@ using CityVibe.Api.Features.Catalog.Contracts;
 using CityVibe.Api.Features.Catalog.Editing;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Formatters;
+using CityVibe.Api.Features.Catalog.Moderation;
 
 namespace CityVibe.Api.Features.Catalog;
 
@@ -12,6 +13,8 @@ internal static class AdminCatalogModule
     public static void AddAdminCatalog(this IServiceCollection services)
     {
         services.AddScoped<AdminCatalog>();
+        services.AddScoped<AdminModeration>();
+        services.AddScoped<AdminCollections>();
         services.AddOptions<MvcOptions>().Configure<ILoggerFactory>((mvc, loggerFactory) =>
             mvc.InputFormatters.Insert(0, new AdminCatalogJsonFormatter(loggerFactory)));
     }
@@ -20,8 +23,14 @@ internal static class AdminCatalogModule
         : SystemTextJsonInputFormatter(InputOptions(), loggerFactory.CreateLogger<SystemTextJsonInputFormatter>())
     {
         protected override bool CanReadType(Type type)
-            => type == typeof(CreatePlaceRequest) || type == typeof(CreateRevisionRequest) ||
-               type == typeof(UpdatePlaceRevisionRequest);
+            => type == typeof(CreatePlaceRequest) ||
+                type == typeof(CreateRevisionRequest) ||
+                type == typeof(UpdatePlaceRevisionRequest) ||
+                type == typeof(CreateCollectionRequest) ||
+                type == typeof(UpdateCollectionRevisionRequest) ||
+                type == typeof(ModerationRequest) ||
+                type == typeof(SuspendRequest) ||
+                type == typeof(RestoreRequest);
 
         private static JsonOptions InputOptions()
         {
@@ -33,7 +42,8 @@ internal static class AdminCatalogModule
             json.NumberHandling = JsonNumberHandling.Strict;
             json.TypeInfoResolver = (json.TypeInfoResolver ?? new DefaultJsonTypeInfoResolver()).WithAddedModifier(type =>
             {
-                if (type.Type != typeof(UpdatePlaceRevisionRequest))
+                if (type.Type != typeof(UpdatePlaceRevisionRequest) &&
+                    type.Type != typeof(UpdateCollectionRevisionRequest))
                 {
                     return;
                 }

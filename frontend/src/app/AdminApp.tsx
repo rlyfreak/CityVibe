@@ -68,7 +68,7 @@ function AdminLayout() {
   const [resetOpen, setResetOpen] = useState(false);
   const [resetting, setResetting] = useState(false);
 
-  /* useQueue включает запрос для Moderator в деморежиме. */
+  /* useQueue включает запрос для Moderator. */
   const queueParams = new URLSearchParams({ page_size: "50" });
   const { data: queue } = useQueue(queueParams);
 
@@ -105,19 +105,19 @@ function AdminLayout() {
 
   const items = [
     { to: "/admin/places", label: "Места", icon: "grid", show: true },
-    { to: "/admin/collections", label: "Подборки", icon: "layers", show: USE_MOCKS },
+    { to: "/admin/collections", label: "Подборки", icon: "layers", show: true },
     {
       to: "/admin/queue",
       label: "Очередь",
       icon: "shield",
-      show: USE_MOCKS && can.queue(me),
+      show: can.queue(me),
       count: queue?.total ?? 0,
     },
     {
       to: "/admin/audit",
       label: "Журнал",
       icon: "history",
-      show: USE_MOCKS && can.audit(me),
+      show: can.audit(me),
     },
   ].filter((i) => i.show);
 
@@ -243,15 +243,11 @@ export default function AdminApp() {
           <Route path="places" element={<PlacesAdmin />} />
           <Route path="places/new" element={<PlaceEditor create />} />
           <Route path="revisions/place/:revId" element={<PlaceEditor />} />
-          {USE_MOCKS && (
-            <>
-              <Route path="collections" element={<CollectionsAdmin />} />
-              <Route path="collections/new" element={<CollectionEditor create />} />
-              <Route path="revisions/collection/:revId" element={<CollectionEditor />} />
-              <Route path="queue" element={<QueueAdmin />} />
-              <Route path="audit" element={<AuditAdmin />} />
-            </>
-          )}
+          <Route path="collections" element={<CollectionsAdmin />} />
+          <Route path="collections/new" element={<CollectionEditor create />} />
+          <Route path="revisions/collection/:revId" element={<CollectionEditor />} />
+          <Route path="queue" element={<QueueAdmin />} />
+          <Route path="audit" element={<AuditAdmin />} />
           <Route path="*" element={<AdminNotFound />} />
         </Route>
       </Route>

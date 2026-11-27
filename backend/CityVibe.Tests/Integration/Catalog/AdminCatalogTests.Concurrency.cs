@@ -95,11 +95,13 @@ public sealed partial class AdminCatalogTests
         Assert.Equal(1, (await db.Places.SingleAsync(x => x.Id == forkBase.Id)).RowVersion);
     }
 
-    private async Task WaitForTwoUpdates(string table)
+    private Task WaitForTwoUpdates(string table)
+        => WaitForBlockedCommands($"UPDATE {table}%", 2);
+
+    private async Task WaitForBlockedCommands(string pattern, int count)
     {
         await using var scope = Scope();
         var db = Database(scope);
-        var pattern = $"UPDATE {table}%";
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
         while (!timeout.IsCancellationRequested)
         {
@@ -109,7 +111,7 @@ public sealed partial class AdminCatalogTests
                 WHERE datname = current_database() AND wait_event_type = 'Lock'
                   AND query LIKE {pattern}
                 """).SingleAsync(timeout.Token);
-            if (blocked == 2)
+            if (blocked == count)
             {
                 return;
             }
@@ -117,6 +119,6 @@ public sealed partial class AdminCatalogTests
             await Task.Delay(25, timeout.Token);
         }
 
-        throw new TimeoutException($"Two concurrent updates did not reach {table}.");
+        throw new TimeoutException($"Expected {count} commands matching {pattern} to wait on a lock.");
     }
 }

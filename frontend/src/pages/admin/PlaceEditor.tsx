@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { api, ApiError, USE_MOCKS } from "../../shared/api/client";
+import { api, ApiError } from "../../shared/api/client";
 import {
   useMe,
   useRevision,
@@ -255,7 +255,7 @@ export default function PlaceEditor({ create = false }: { create?: boolean }) {
   const interest = (tags ?? []).filter((t) => t.kind === "interest");
   const missing = missingForSubmit(form);
   const canRestore =
-    USE_MOCKS && can.restore(me, rev?.authorId) &&
+    can.restore(me, rev?.authorId) &&
     entity.data?.status === "SUSPENDED" &&
     rev?.status === "APPROVED";
 
@@ -295,7 +295,7 @@ export default function PlaceEditor({ create = false }: { create?: boolean }) {
             </b>
             <p className="small">Создайте новую версию с исправлениями.</p>
           </div>
-          {USE_MOCKS && can.audit(me) && (
+          {can.audit(me) && (
             <Link
               className="btn btn-ghost adm-btn-sm"
               to={`/admin/audit?entity_id=${rev.placeId}`}
@@ -721,7 +721,7 @@ export default function PlaceEditor({ create = false }: { create?: boolean }) {
               </p>
             )}
 
-            {USE_MOCKS && rev && (
+            {rev && (
               <DecisionButtons
                 status={rev.status}
                 user={me}

@@ -550,7 +550,7 @@ export default function PlacesAdmin() {
                       <Icon name="copy" size={15} />
                     </button>
                   )}
-                {USE_MOCKS && can.suspend(me) && row.status === "ACTIVE" && (
+                {can.suspend(me) && row.status === "ACTIVE" && (
                   <button
                     className="adm-icon-btn"
                     title="Скрыть"
@@ -560,7 +560,7 @@ export default function PlacesAdmin() {
                     <Icon name="eye-off" size={15} />
                   </button>
                 )}
-                {USE_MOCKS && rev && can.restore(me, rev.authorId) && row.status === "SUSPENDED" && (
+                {rev && can.restore(me, rev.authorId) && row.status === "SUSPENDED" && (
                   <button
                     className="adm-icon-btn"
                     title={

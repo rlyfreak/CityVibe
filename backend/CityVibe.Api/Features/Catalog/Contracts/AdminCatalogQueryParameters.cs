@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace CityVibe.Api.Features.Catalog.Contracts;
 
-public sealed class AdminPlaceQueryParameters
+public sealed class AdminCatalogQueryParameters
 {
     public string? Q { get; init; }
 

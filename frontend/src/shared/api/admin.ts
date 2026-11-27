@@ -391,7 +391,7 @@ export function useQueue(params: URLSearchParams) {
   return useQuery({
     queryKey: ["admin", "queue", params.toString()],
     queryFn: ({ signal }) => api.queue(params, signal),
-    enabled: USE_MOCKS && can.queue(me),
+    enabled: can.queue(me),
     placeholderData: keepPreviousData,
     retry: retryRule,
     staleTime: 10_000,
@@ -403,7 +403,7 @@ export function useAudit(params: URLSearchParams) {
   return useQuery({
     queryKey: ["admin", "audit", params.toString()],
     queryFn: ({ signal }) => api.audit(params, signal),
-    enabled: USE_MOCKS && can.audit(me),
+    enabled: can.audit(me),
     placeholderData: keepPreviousData,
     retry: retryRule,
   });

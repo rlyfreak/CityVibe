@@ -1079,9 +1079,7 @@ export async function handleMock(req: MockReq): Promise<MockRes> {
         );
         saveDb(db);
         const location = `/api/v1/admin/${kind}-revisions/${rev.id}`;
-        return kind === "place"
-          ? created(adminEntityDto(entity, [rev]), { Location: location })
-          : created(K.dto(db, rev), { Location: location, ETag: etag(rev) });
+        return created(adminEntityDto(entity, [rev]), { Location: location });
       }
 
       if (method === "POST" && seg[3] === "revisions") {
