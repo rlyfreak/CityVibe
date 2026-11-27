@@ -14,10 +14,11 @@ import type {
   AuditLogDto,
 } from "../types";
 import { loadFixtures, type FixtureBundle } from "../fixtures";
+import { RECHECK_DAYS } from "../catalogFreshness";
+export { RECHECK_DAYS } from "../catalogFreshness";
 
 export const SEED_VERSION = 8;
 export const CITY_ID = "10000000-0000-0000-0000-000000000001";
-export const RECHECK_DAYS = 30;
 export const INCLUDE_ADMIN_DEMO = true;
 
 export interface User {

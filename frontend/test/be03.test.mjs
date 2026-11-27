@@ -148,6 +148,75 @@ test("map URL is optional for draft saving but required before submission", asyn
   assert.equal(submitted.data.status, "PENDING_REVIEW");
 });
 
+test("rechecking a place does not silently renew its source; the source date can be corrected", async context => {
+  const server = await testServer(context, "mock", fixtureFetch);
+  const { api } = await server.ssrLoadModule("/src/shared/api/client.ts");
+  const { dateInputUtc, placeForm, placePayload, validateDraft, missingForSubmit } =
+    await server.ssrLoadModule("/src/pages/admin/placeForm.ts");
+  const { isFreshRevisionCheck, isFreshSourceCheck } =
+    await server.ssrLoadModule("/src/shared/api/catalogFreshness.ts");
+
+  const morning = Date.parse("2026-11-28T04:00:00Z");
+  const day = dateInputUtc("2026-11-28");
+  assert.equal(day, "2026-11-28T00:00:00Z");
+  assert.equal(dateInputUtc(""), "");
+  assert.ok(isFreshSourceCheck(day, morning));
+  assert.ok(isFreshRevisionCheck(day, morning));
+  assert.equal(isFreshSourceCheck("2026-11-28T12:00:00Z", morning), false);
+  assert.equal(isFreshSourceCheck("2026-10-29T04:00:00Z", morning), true);
+  assert.equal(isFreshRevisionCheck("2026-10-29T04:00:00Z", morning), false);
+
+  const { city } = await api.config();
+  const [category] = await api.categories();
+  const checkedAt = dateInputUtc(new Date().toISOString().slice(0, 10));
+  const stale = "2021-09-10T12:00:00Z";
+  const form = {
+    ...placeForm(), slug: "source-date-regression", name: "Source date regression",
+    address: "Белгород, тестовый адрес", description: "Description", categoryId: category.id,
+    mapUrl: "https://example.com/map", checkedAt,
+    sources: [
+      { sourceUrl: "https://example.com/official", sourceType: "official", checkedAt: stale, evidenceNote: null },
+      { sourceUrl: "https://example.org/other", sourceType: "other", checkedAt: stale, evidenceNote: null },
+    ],
+  };
+
+  assert.deepEqual(validateDraft(form, true), {});
+  assert.ok(missingForSubmit(form)["sources[0].checkedAt"]);
+  const noSourceDate = { ...form, sources: [{ ...form.sources[0], checkedAt: "" }, form.sources[1]] };
+  assert.ok(validateDraft(noSourceDate, true)["sources[0].checkedAt"]);
+  assert.ok(missingForSubmit(noSourceDate)["sources[0].checkedAt"]);
+
+  await api.login("demo-editor", "demo-editor");
+  const created = await api.createPlace({ cityId: city.id, slug: form.slug, revision: placePayload(form) });
+  const initial = await api.getPlaceRevision(created.data.latestRevisionId);
+  const fork = await api.newRevision("places", created.data.id, initial.data.id, created.data.etag);
+  const current = await api.getPlaceRevision(fork.data.id);
+  const recheckedPlace = { ...placeForm(current.data), checkedAt };
+  assert.equal(placePayload(recheckedPlace).sources[0].checkedAt, stale);
+  assert.ok(missingForSubmit(recheckedPlace)["sources[0].checkedAt"]);
+  await assert.rejects(
+    api.transition("place-revisions", current.data.id, "submit", current.etag),
+    error => error.status === 400 && error.code === "VALIDATION_ERROR" && !!error.fieldErrors()["sources[0].checkedAt"],
+  );
+  const unchanged = await api.getPlaceRevision(current.data.id);
+  assert.equal(unchanged.data.status, "DRAFT");
+  assert.equal(unchanged.etag, current.etag);
+
+  const recheckedSource = {
+    ...recheckedPlace,
+    sources: [{ ...recheckedPlace.sources[0], checkedAt }, ...recheckedPlace.sources.slice(1)],
+  };
+  assert.deepEqual(missingForSubmit(recheckedSource), {});
+  const payload = placePayload(recheckedSource);
+  assert.equal(Date.parse(payload.sources[0].checkedAt), Date.parse(checkedAt));
+  assert.equal(payload.sources[1].checkedAt, stale);
+  const saved = await api.putPlaceRevision(current.data.id, payload, current.etag);
+  assert.equal(Date.parse(saved.data.sources[0].checkedAt), Date.parse(checkedAt));
+  assert.equal(saved.data.sources[1].checkedAt, stale);
+  const submitted = await api.transition("place-revisions", current.data.id, "submit", saved.etag);
+  assert.equal(submitted.data.status, "PENDING_REVIEW");
+});
+
 test("role matrix keeps Editor, Moderator and Admin distinct, including combined roles", async context => {
   const server = await testServer(context, "mock", fixtureFetch);
   const { can, availableActions } = await server.ssrLoadModule("/src/shared/api/permissions.ts");

@@ -27,6 +27,7 @@
 import type { ApiProblem, RevisionStatus, Role } from "../types";
 import { can } from "../permissions";
 import { ERR } from "../types";
+import { isFreshRevisionCheck, isFreshSourceCheck } from "../catalogFreshness";
 import { getProblemTemplate, getProblemContentType } from "../fixtures";
 import {
   loadDb,
@@ -439,9 +440,14 @@ function validatePlaceForSubmit(r: PlaceRev) {
   if (!r.categoryId) errors.categoryId = ["Выберите категорию"];
   if (!isHttps(r.mapUrl)) errors.mapUrl = ["Укажите корректную HTTPS-ссылку для отправки"];
   if (!r.priceType) errors.priceType = ["Укажите тип цены"];
-  if (!r.checkedAt) errors.checkedAt = ["Укажите дату проверки"];
-  if (!r.sources.length || !r.sources[0].sourceUrl)
-    errors.sources = ["Нужен официальный источник"];
+  const now = Date.now();
+  if (!isFreshRevisionCheck(r.checkedAt, now))
+    errors.checkedAt = ["Укажите актуальную дату проверки места"];
+  const officialSources = r.sources.filter(source =>
+    source.sourceType === "official" && isHttps(source.sourceUrl));
+  if (!officialSources.length) errors.sources = ["Нужен официальный HTTPS-источник"];
+  else if (!officialSources.some(source => isFreshSourceCheck(source.checkedAt, now)))
+    errors["sources[0].checkedAt"] = ["Укажите актуальную дату проверки официального источника"];
   if (Object.keys(errors).length)
     fail(
       400,

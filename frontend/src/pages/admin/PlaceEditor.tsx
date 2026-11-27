@@ -40,7 +40,7 @@ import type {
 
   PriceType,
 } from "../../shared/api/types";
-import { emptySource, missingForSubmit, placeForm, placePayload, validateDraft, type PlaceForm } from "./placeForm";
+import { dateInputUtc, emptySource, missingForSubmit, placeForm, placePayload, validateDraft, type PlaceForm } from "./placeForm";
 
 export default function PlaceEditor({ create = false }: { create?: boolean }) {
   const { revId = "" } = useParams();
@@ -187,9 +187,14 @@ export default function PlaceEditor({ create = false }: { create?: boolean }) {
     if (!rev || !can.submit(me, rev.authorId)) return;
     const missing = missingForSubmit(form);
     if (Object.keys(missing).length) {
-      if (missing.mapUrl) {
-        setErrors((previous) => ({ ...previous, mapUrl: "Укажите корректную HTTPS-ссылку для отправки" }));
-      }
+      setErrors((previous) => ({
+        ...previous,
+        ...(missing.mapUrl ? { mapUrl: "Укажите корректную HTTPS-ссылку для отправки" } : {}),
+        ...(missing.checkedAt ? { checkedAt: "Укажите дату проверки места не старше 30 дней" } : {}),
+        ...(missing["sources[0].checkedAt"] ? {
+          "sources[0].checkedAt": "Перепроверьте официальный источник и укажите актуальную дату",
+        } : {}),
+      }));
       toast.push("error", "Не хватает данных для отправки", Object.values(missing).join(", "));
       return;
     }
@@ -593,7 +598,7 @@ export default function PlaceEditor({ create = false }: { create?: boolean }) {
               <input
                 className="input"
                 value={form.sources[0]?.sourceUrl ?? ""}
-                onChange={(e) => setSource({ sourceUrl: e.target.value })}
+                onChange={(e) => setSource({ sourceUrl: e.target.value, checkedAt: "" })}
                 disabled={readOnly}
                 placeholder="https://…"
               />
@@ -612,9 +617,9 @@ export default function PlaceEditor({ create = false }: { create?: boolean }) {
                 />
               </Field>
               <Field
-                label="Дата проверки"
+                label="Дата проверки места"
                 error={errors.checkedAt}
-                hint="Перепроверка не реже 30 дней"
+                hint="Перепроверка не реже 30 дней (UTC)"
               >
                 <input
                   className="input"
@@ -623,15 +628,25 @@ export default function PlaceEditor({ create = false }: { create?: boolean }) {
                   disabled={readOnly}
                   value={form.checkedAt.slice(0, 10)}
                   onChange={(e) =>
-                    set({
-                      checkedAt: e.target.value
-                        ? new Date(e.target.value + "T12:00:00Z").toISOString()
-                        : "",
-                    })
+                    set({ checkedAt: dateInputUtc(e.target.value) })
                   }
                 />
               </Field>
             </div>
+            <Field
+              label="Дата проверки источника"
+              error={errors["sources[0].checkedAt"]}
+              hint="Укажите после фактической перепроверки источника. Дата проверки места её не изменяет (UTC)."
+            >
+              <input
+                className="input"
+                type="date"
+                max={new Date().toISOString().slice(0, 10)}
+                disabled={readOnly}
+                value={form.sources[0]?.checkedAt.slice(0, 10) ?? ""}
+                onChange={(e) => setSource({ checkedAt: dateInputUtc(e.target.value) })}
+              />
+            </Field>
             <Field
               label="Заметка о доказательстве"
               hint="Не попадает в публичный DTO. Без персональных данных."
