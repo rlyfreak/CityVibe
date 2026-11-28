@@ -10,8 +10,11 @@ using Microsoft.EntityFrameworkCore;
 var provisionStaff = args.Length > 0
     && args[0] == "provision-staff";
 
+var migrate = args is ["migrate"];
 var builder = WebApplication.CreateBuilder(
-    provisionStaff ? Array.Empty<string>() : args);
+    provisionStaff || migrate ? Array.Empty<string>() : args);
+
+builder.WebHost.ConfigureKestrel(options => options.AddServerHeader = false);
 
 builder.Services.AddControllers()
     .ConfigureApiBehaviorOptions(options =>
@@ -55,6 +58,14 @@ if (provisionStaff)
         await StaffProvisioning.RunAsync(app.Services, args);
 
     await app.DisposeAsync();
+    return;
+}
+
+if (migrate)
+{
+    await using var host = app;
+    await using var scope = host.Services.CreateAsyncScope();
+    await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
     return;
 }
 
