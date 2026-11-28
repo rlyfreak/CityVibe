@@ -19,6 +19,7 @@ import {
   useNavigationType,
 } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { retryRule } from "../shared/api/queries";
 import { ToastProvider } from "../shared/ui/Toasts";
 import { Icon, Logo } from "../shared/ui/icons";
 import { Spinner } from "../shared/ui/bits";
@@ -31,11 +32,12 @@ import NotFoundPage from "../pages/NotFoundPage";
 
 const AdminApp = lazy(() => import("./AdminApp"));
 
-function makeClient() {
+export function makeClient() {
   return new QueryClient({
     defaultOptions: {
       queries: {
         refetchOnWindowFocus: false,
+        refetchOnReconnect: ({ state }) => retryRule(0, state.error),
         gcTime: 5 * 60_000,
         staleTime: 15_000,
       },
@@ -164,10 +166,7 @@ function Layout() {
             </div>
             <div>
               <h4>Связь</h4>
-              <Link to="/contact">Написать нам</Link>
-              <a href="mailto:operator@cityvibe.example">
-                operator@cityvibe.example
-              </a>
+              <Link to="/contact">Обратная связь</Link>
               <Link to="/admin/login">Вход для команды</Link>
             </div>
           </div>

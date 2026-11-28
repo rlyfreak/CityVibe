@@ -270,6 +270,7 @@ paths:
       tags: [Media]
       operationId: getMedia
       summary: Получение публичного изображения
+      description: В режиме MVP с плейсхолдерами возвращает 404 при доступной публичной квоте. При превышении квоты возвращает 429.
       parameters:
         - name: id
           in: path
@@ -278,24 +279,6 @@ paths:
             type: string
             format: uuid
       responses:
-        '200':
-          description: Изображение
-          headers:
-            Cache-Control:
-              $ref: '#/components/headers/NoStore'
-          content:
-            image/jpeg:
-              schema:
-                type: string
-                format: binary
-            image/png:
-              schema:
-                type: string
-                format: binary
-            image/webp:
-              schema:
-                type: string
-                format: binary
         '404':
           $ref: '#/components/responses/Problem'
         default:

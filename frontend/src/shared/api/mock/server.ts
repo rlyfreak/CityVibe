@@ -14,10 +14,8 @@
    • Роли: Editor — контент; Moderator — контент + очередь;
      Admin — всё, включая удаление и журнал.
 
-   Бюджет (изменение по решению команды, см. docs/api/BUDGET-FILTER-CHANGE.md):
-   budget_max означает «можно ли позволить себе поход», поэтому
-   сравнивается с известной НИЖНЕЙ границей цены. Место 300–600 ₽
-   попадает в подбор при бюджете 400 ₽. UNKNOWN не проходит.
+   Бюджет сравниваем с верхней границей цены, как в контракте v1.
+   Без верхней границы (FROM и UNKNOWN) место не попадает в выдачу с бюджетом.
 
    Владение датами проверки:
    • PlaceRevisionInput содержит checkedAt — его задаёт редактор.
@@ -238,16 +236,7 @@ function placeListItem(db: Db, e: Entity, r: PlaceRev) {
     durationMinMinutes: r.durationMinMinutes,
     durationMaxMinutes: r.durationMaxMinutes,
     checkedAt: r.checkedAt,
-    media: r.media
-      .slice()
-      .sort((a, b) => a.sortOrder - b.sortOrder)
-      .map((link) => db.media.find((a) => a.id === link.mediaId))
-      .filter(Boolean)
-      .map((asset) => ({
-        id: asset!.id,
-        url: asset!.url,
-        altText: asset!.altText,
-      })),
+    media: [],
   };
 }
 function placeDetails(db: Db, e: Entity, r: PlaceRev) {
@@ -267,33 +256,12 @@ function placeDetails(db: Db, e: Entity, r: PlaceRev) {
       `https://yandex.ru/maps/?rtext=~${encodeURIComponent(r.address)}&rtt=auto`,
   };
 }
-function collectionCover(db: Db, r: CollRev) {
-  const link = r.media?.[0];
-  if (!link) return null;
-  const asset = db.media.find((a) => a.id === link.mediaId);
-  return asset
-    ? { id: asset.id, url: asset.url, altText: link.altText || asset.altText }
-    : null;
-}
-function mediaIsPublic(db: Db, mediaId: string): boolean {
-  for (const e of db.places) {
-    const rev = placeVisible(db, e);
-    if (rev?.media.some((m) => m.mediaId === mediaId)) return true;
-  }
-  for (const e of db.collections) {
-    const rev = visibleRev(db, e, db.collectionRevisions) as CollRev | null;
-    if (!rev) continue;
-    const anyVisible = rev.items.some((item) => {
-      const place = db.places.find((p) => p.id === item.placeId);
-      return place ? !!placeVisible(db, place) : false;
-    });
-    if (anyVisible && rev.media?.some((m) => m.mediaId === mediaId))
-      return true;
-  }
-  return false;
-}
-
 /* ---------- Фильтры каталога ---------- */
+const knownUpperPrice = (revision: PlaceRev) =>
+  revision.priceType === "FROM" || revision.priceType === "UNKNOWN"
+    ? null
+    : revision.priceMaxKopecks;
+
 function matchPlace(db: Db, r: PlaceRev, q: URLSearchParams): boolean {
   const budget = q.get("budget_max");
   const duration = q.get("duration_max");
@@ -306,11 +274,8 @@ function matchPlace(db: Db, r: PlaceRev, q: URLSearchParams): boolean {
         budget_max: ["Budget must be between 0 and 1000000."],
       });
     }
-    const kop = rub * 100;
-    /* Сравниваем с известной нижней границей: место 300–600 ₽
-       доступно при бюджете 400 ₽. UNKNOWN не проходит — цены нет. */
-    const lower = r.priceType === "FREE" ? 0 : r.priceMinKopecks;
-    if (lower == null || lower > kop) return false;
+    const maximum = knownUpperPrice(r);
+    if (maximum == null || maximum > rub * 100) return false;
   }
 
   if (duration != null) {
@@ -478,8 +443,8 @@ function validateCollectionDraft(b: any) {
     else if (new Set(positions).size !== positions.length)
       errors.items = ["Позиции должны быть уникальны"];
   }
-  if (Array.isArray(b.media) && b.media.length > 1)
-    errors.media = ["У подборки одна обложка"];
+  if (Object.prototype.hasOwnProperty.call(b, "media"))
+    errors.media = ["Изображения для подборок отключены"];
   if (Object.keys(errors).length) fail(400, ERR.VALIDATION, undefined, errors);
 }
 function validateCollectionForSubmit(r: CollRev) {
@@ -530,7 +495,7 @@ const KINDS = {
         reviewDueAt: p.reviewDueAt,
         tagIds: p.tagIds,
         sources: p.sources,
-        media: p.media,
+        media: [],
       };
     },
     apply: (r: BaseRev, b: any) => {
@@ -550,13 +515,7 @@ const KINDS = {
         mapUrl: b.mapUrl ?? "",
         ageLabel: b.ageLabel ?? "",
         tagIds: b.tagIds ?? [],
-        media: (b.media ?? [])
-          .slice(0, 6)
-          .map((m: any, i: number) => ({
-            mediaId: m.mediaId,
-            sortOrder: m.sortOrder ?? i,
-            altText: m.altText ?? "",
-          })),
+        media: [],
         sources: (b.sources ?? []).map((s: any) => ({
           id: uid(),
           sourceUrl: s.sourceUrl ?? "",
@@ -604,7 +563,7 @@ const KINDS = {
         description: c.description,
         reviewDueAt: c.reviewDueAt,
         items: c.items,
-        media: c.media ?? [],
+        media: [],
       };
     },
     apply: (r: BaseRev, b: any) => {
@@ -616,13 +575,7 @@ const KINDS = {
           placeId: x.placeId,
           position: x.position ?? i,
         })),
-        media: (b.media ?? [])
-          .slice(0, 1)
-          .map((m: any) => ({
-            mediaId: m.mediaId,
-            sortOrder: 0,
-            altText: m.altText ?? "",
-          })),
+        media: [],
       });
     },
     blank: (): Omit<CollRev, keyof BaseRev> => ({
@@ -750,12 +703,9 @@ export async function handleMock(req: MockReq): Promise<MockRes> {
 
       rows.sort((a, b) => {
         if (sort === "price_asc") {
-          const key = (r: PlaceRev) =>
-            ["FREE", "FIXED", "RANGE"].includes(r.priceType) &&
-            r.priceMaxKopecks != null
-              ? r.priceMaxKopecks
-              : Infinity;
-          if (key(a.r) !== key(b.r)) return key(a.r) - key(b.r);
+          const aPrice = knownUpperPrice(a.r) ?? Infinity;
+          const bPrice = knownUpperPrice(b.r) ?? Infinity;
+          if (aPrice !== bPrice) return aPrice - bPrice;
         }
         return (
           a.r.name.localeCompare(b.r.name, "ru") || a.e.id.localeCompare(b.e.id)
@@ -811,7 +761,6 @@ export async function handleMock(req: MockReq): Promise<MockRes> {
             title: x.r.title,
             description: x.r.description,
             placeCount: x.places.length,
-            cover: collectionCover(db, x.r),
           })),
         );
       }
@@ -824,21 +773,8 @@ export async function handleMock(req: MockReq): Promise<MockRes> {
         title: found.r.title,
         description: found.r.description,
         placeCount: found.places.length,
-        cover: collectionCover(db, found.r),
         places: found.places.map((x) => placeListItem(db, x.e, x.r)),
       });
-    }
-
-    if (method === "GET" && seg[0] === "media" && seg[1]) {
-      const asset = db.media.find((a) => a.id === seg[1]);
-      if (!asset || !mediaIsPublic(db, asset.id))
-        fail(404, ERR.NOT_FOUND, "Объект недоступен");
-      const mime = /^data:([^;]+);/.exec(asset.url)?.[1] ?? "image/jpeg";
-      return {
-        status: 200,
-        body: asset.url,
-        headers: { "Content-Type": mime, ...NO_STORE },
-      };
     }
 
     /* ================= Авторизация ================= */
@@ -916,59 +852,6 @@ export async function handleMock(req: MockReq): Promise<MockRes> {
       if (method === "GET" && seg[2] === "me") {
         const user = requireUser(db, req);
         return ok({ id: user.id, username: user.username, roles: user.roles });
-      }
-    }
-
-    /* ================= Изображения команды ================= */
-    if (seg[0] === "admin" && seg[1] === "media") {
-      const user = requireUser(db, req);
-      requireRole(user, ...CONTENT_ROLES);
-      if (method === "GET" && !seg[2]) return ok(db.media);
-      if (method === "POST" && !seg[2]) {
-        requireCsrf(db, req);
-        const body = req.body ?? {};
-        const mime = String(body.mime ?? "");
-        if (!["image/jpeg", "image/png", "image/webp"].includes(mime))
-          fail(415, ERR.MEDIA_TYPE, "Unsupported media type");
-        const url = String(body.dataUrl ?? "");
-        if (!url.startsWith(`data:${mime};base64,`))
-          fail(400, ERR.VALIDATION, undefined, {
-            file: ["Некорректные данные изображения"],
-          });
-        if (url.length > 900_000)
-          fail(413, ERR.TOO_LARGE, "Изображение слишком большое");
-
-        const asset = {
-          id: uid(),
-          url,
-          altText: String(body.altText ?? "").slice(0, 200),
-        };
-        const entry = mkAudit(
-          user.id,
-          "media-upload",
-          "media",
-          asset.id,
-          null,
-          null,
-          "ACTIVE",
-          null,
-        );
-        db.media.push(asset);
-        db.audit.unshift(entry);
-        try {
-          saveDb(db);
-        } catch (err) {
-          db.media.pop();
-          db.audit.shift();
-          if (err instanceof QuotaError)
-            fail(
-              413,
-              ERR.TOO_LARGE,
-              "Хранилище заполнено. Удалите ненужные изображения.",
-            );
-          throw err;
-        }
-        return created(asset);
       }
     }
 

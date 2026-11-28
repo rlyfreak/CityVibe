@@ -46,7 +46,16 @@ jobs:
         run: npm ci
 
       - name: Build frontend
-        run: npm run build
+        env:
+          VITE_API_MODE: mock
+        run: |
+          npm run build
+          test -f dist/brand/logo-round.png
+          test ! -e dist/fixtures
+          if grep -rq 'cityvibe.mock.db' dist/assets; then
+            echo 'Mock implementation present in production assets' >&2
+            exit 1
+          fi
 
       - name: Run tests
         run: npm test

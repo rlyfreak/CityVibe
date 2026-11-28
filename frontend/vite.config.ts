@@ -5,8 +5,21 @@ import http from 'node:http'
 /* keepAlive переиспользует соединение, family: 4 обходит autoSelectFamily Node 20+ */
 const upstream = new http.Agent({ keepAlive: true, family: 4, maxSockets: 8 })
 
-export default defineConfig({
-  plugins: [react()],
+export default defineConfig(({ command }) => ({
+  publicDir: command === "serve" ? "public" : false,
+  plugins: [react(), {
+    name: "cityvibe-brand-assets",
+    apply: "build",
+    async buildStart() {
+      const { readdir, readFile } = await import("node:fs/promises");
+      const brand = new URL("./public/brand/", import.meta.url);
+      for (const entry of await readdir(brand, { withFileTypes: true })) {
+        if (!entry.isFile()) continue;
+        const source = await readFile(new URL(entry.name, brand));
+        this.emitFile({ type: "asset", fileName: `brand/${entry.name}`, source });
+      }
+    },
+  }],
   server: {
     host: '127.0.0.1',
     port: 5173,
@@ -30,4 +43,4 @@ export default defineConfig({
       },
     },
   },
-})
+}))

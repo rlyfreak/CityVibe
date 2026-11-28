@@ -21,7 +21,6 @@ import type {
   ConfigDto,
   CategoryDto,
   TagDto,
-  MediaDto,
   PlaceListItemDto,
   PlaceDetailsDto,
   PagedResponse,
@@ -42,12 +41,11 @@ import type {
   RestoreRequest,
 } from "./types";
 import { ERR } from "./types";
-import { handleMock } from "./mock/server";
 
 const BASE = "/api/v1";
 
-/* Mock включён по умолчанию: fixtures лежат в public/fixtures */
-export const USE_MOCKS = (import.meta.env.VITE_API_MODE ?? "mock") !== "live";
+/* Фикстуры доступны только на dev-сервере. */
+export const USE_MOCKS = import.meta.env.DEV && import.meta.env.VITE_API_MODE !== "live";
 export const ADMIN_SESSION_EXPIRED = "cityvibe:admin-session-expired";
 
 /* ============================================================
@@ -160,6 +158,7 @@ async function raw<T>(
   if (opts.body != null) headers["content-type"] = "application/json";
 
   if (USE_MOCKS) {
+    const { handleMock } = await import("./mock/server");
     const [purePath, queryString] = path.split("?");
     const res = await handleMock({
       method: opts.method ?? "GET",
@@ -201,7 +200,7 @@ async function raw<T>(
 
   /* Ответ не от API: прокси не настроен, backend лежит или путь неверный.
      Не подменяем это кодом SERVICE_UNAVAILABLE — причина другая. */
-  if (!isApiContent) {
+  if (!isApiContent && res.status !== 429) {
     throw new ApiError(
       {
         type: "about:blank",
@@ -215,14 +214,19 @@ async function raw<T>(
   }
 
   if (!res.ok) {
+    const problem: ApiProblem = body ?? {
+      type: "about:blank",
+      title: "Сервис недоступен",
+      status: res.status,
+      code: ERR.UNAVAILABLE,
+      traceId: "",
+    };
     throw new ApiError(
-      (body ?? {
-        type: "about:blank",
-        title: "Сервис недоступен",
+      {
+        ...problem,
         status: res.status,
-        code: ERR.UNAVAILABLE,
-        traceId: "",
-      }) as ApiProblem,
+        code: res.status === 429 ? ERR.RATE : problem.code,
+      },
       contentType,
       res.headers.get("Retry-After"),
     );
@@ -417,9 +421,6 @@ export const api = {
     ),
 
   /* ---------- Изображения ---------- */
-  adminMedia: (signal?: AbortSignal) => get<MediaDto[]>("/admin/media", signal),
-  uploadMedia: (body: { mime: string; dataUrl: string; altText: string }) =>
-    mutate<MediaDto>("/admin/media", "POST", body),
 
   /* ---------- Очередь и журнал ---------- */
   queue: (params: URLSearchParams, signal?: AbortSignal) =>

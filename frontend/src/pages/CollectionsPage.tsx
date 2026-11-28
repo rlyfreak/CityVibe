@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { useCollections, useCollection } from "../shared/api/queries";
 import { ApiError } from "../shared/api/client";
 import { ERR } from "../shared/api/types";
-import { catMeta, collectionHues, plural } from "../shared/lib";
+import { catMeta, plural } from "../shared/lib";
 import { PlaceCard } from "../shared/ui/PlaceCard";
 import {
   PlaceSkeleton,
@@ -44,15 +44,6 @@ export function CollectionsPage() {
               to={`/collections/${c.slug}`}
               className="card card-hover coll-card"
             >
-              {c.cover && (
-                <span className="coll-cover">
-                  <img
-                    src={c.cover.url}
-                    alt={c.cover.altText || c.title}
-                    loading="lazy"
-                  />
-                </span>
-              )}
               <b style={{ fontSize: 18 }}>{c.title}</b>
               <p>{c.description}</p>
               <span>
@@ -98,20 +89,14 @@ export function CollectionPage() {
         <Icon name="chevron-left" size={16} /> Все подборки
       </Link>
       <div className="catalog-head" style={{ paddingTop: 4 }}>
-        {data.cover ? (
-          <div className="coll-hero">
-            <img src={data.cover.url} alt={data.cover.altText || data.title} />
-          </div>
-        ) : (
-          <div
-            className="coll-mosaic"
-            style={{ maxWidth: 220, marginBottom: 10 }}
-          >
-            {hues.map((h) => (
-              <i key={h} style={{ background: h }} />
-            ))}
-          </div>
-        )}
+        <div
+          className="coll-mosaic"
+          style={{ maxWidth: 220, marginBottom: 10 }}
+        >
+          {hues.map((h) => (
+            <i key={h} style={{ background: h }} />
+          ))}
+        </div>
         <h1>{data.title}</h1>
         <p className="muted">{data.description}</p>
         <p className="small muted tabular" style={{ marginTop: 6 }}>

@@ -174,15 +174,6 @@ export default function HomePage() {
                   to={`/collections/${c.slug}`}
                   className="card card-hover coll-card"
                 >
-                  {c.cover && (
-                    <span className="coll-cover">
-                      <img
-                        src={c.cover.url}
-                        alt={c.cover.altText || c.title}
-                        loading="lazy"
-                      />
-                    </span>
-                  )}
                   <b>{c.title}</b>
                   <p>{c.description}</p>
                   <span>

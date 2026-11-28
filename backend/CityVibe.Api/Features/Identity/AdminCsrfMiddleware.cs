@@ -9,7 +9,8 @@ internal sealed class AdminCsrfMiddleware(RequestDelegate next)
         HttpContext context,
         IAntiforgery antiforgery)
     {
-        if (!context.Request.Path.StartsWithSegments(
+        if (context.GetEndpoint() is null ||
+            !context.Request.Path.StartsWithSegments(
                 "/api/v1/admin",
                 StringComparison.OrdinalIgnoreCase))
         {
