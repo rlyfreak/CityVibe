@@ -1285,33 +1285,6 @@ input[type="range"]:disabled {
   stroke: #7a5713;
   margin-top: 2px;
 }
-.contact-grid {
-  display: grid;
-  gap: 16px;
-  align-items: start;
-}
-@media (min-width: 960px) {
-  .contact-grid {
-    grid-template-columns: 1fr 340px;
-  }
-}
-.form-card {
-  padding: 20px;
-  display: grid;
-  gap: 14px;
-}
-.letter-preview {
-  background: var(--sand);
-  border: 1px dashed var(--line-2);
-  border-radius: var(--r-md);
-  padding: 14px;
-  font-size: 13.5px;
-  white-space: pre-wrap;
-  color: var(--ink-2);
-  max-height: 260px;
-  overflow: auto;
-}
-
 /* ---------- Тосты / офлайн ---------- */
 .toasts {
   position: fixed;
