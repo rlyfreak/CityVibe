@@ -6,6 +6,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'database-state.ps1')
 $composeFile = Join-Path $PSScriptRoot '../../compose.release.yaml'
 $composeArgs = @('compose', '-p', $Project, '--env-file', (Resolve-Path -LiteralPath $EnvFile).Path, '-f', $composeFile)
 $archivePath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Archive)
@@ -48,14 +49,12 @@ $expected = (Get-Content -LiteralPath $checksumPath -Raw).Trim()
 $actual = (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash
 if ($expected -ne $actual) { throw 'Archive SHA256 does not match.' }
 if (Invoke-Compose ps --status running -q api) { throw 'Stop the API before restore.' }
+if (!(Test-ReleaseDatabaseEmpty $composeArgs)) {
+    throw 'Restore requires a fresh database in a separate Compose project.'
+}
 
 $timer = [Diagnostics.Stopwatch]::StartNew()
 try {
-    $inventory = "SELECT count(*) FROM pg_namespace WHERE nspname NOT IN ('information_schema', 'public') AND left(nspname, 3) <> 'pg_' UNION ALL SELECT count(*) FROM pg_class WHERE relnamespace = 'public'::regnamespace"
-    $counts = @(Invoke-Compose exec -T postgres sh -eu -c 'exec psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -c "$1"' restore $inventory)
-    if ($counts.Count -ne 2 -or $counts[0] -ne '0' -or $counts[1] -ne '0') {
-        throw 'Restore requires a fresh database in a separate Compose project.'
-    }
     Invoke-Compose cp $archivePath "postgres:$remote"
     Invoke-Compose exec -T postgres pg_restore --list $remote | Out-Null
     Invoke-Compose exec -T postgres sh -eu -c 'exec pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --exit-on-error --single-transaction --no-owner --no-privileges "$1"' restore $remote
