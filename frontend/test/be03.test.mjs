@@ -342,3 +342,21 @@ test("live transport preserves the form ETag and never replays failed writes", a
   }
   assert.notEqual(writes[0].headers["x-csrf-token"], writes[1].headers["x-csrf-token"]);
 });
+
+test("mock keeps disabled media and P1 routes unavailable", async context => {
+  const server = await testServer(context, "mock", fixtureFetch);
+  const { handleMock } = await server.ssrLoadModule("/src/shared/api/mock/server.ts");
+
+  for (const [method, path] of [
+    ["GET", "/media/00000000-0000-4000-8000-000000000001"],
+    ["GET", "/admin/media"],
+    ["POST", "/admin/media"],
+    ["GET", "/events"],
+    ["POST", "/analytics/events"],
+  ]) {
+    const result = await handleMock({ method, path, headers: {}, query: new URLSearchParams() });
+    assert.equal(result.status, 404);
+    assert.equal(result.body.code, "NOT_FOUND");
+    assert.equal(result.headers["Cache-Control"], "no-store");
+  }
+});

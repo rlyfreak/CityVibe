@@ -78,7 +78,6 @@ export interface CollectionListItemDto {
   title: string;
   description: string;
   placeCount: number;
-  cover: MediaDto | null;
 }
 export interface CollectionDetailsDto extends CollectionListItemDto {
   places: PlaceListItemDto[];
