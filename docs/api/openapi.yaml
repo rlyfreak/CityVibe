@@ -60,6 +60,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ConfigDto'
+        '429':
+          $ref: '#/components/responses/RateLimited'
         default:
           $ref: '#/components/responses/Problem'
 
@@ -77,6 +79,8 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/CategoryDto'
+        '429':
+          $ref: '#/components/responses/RateLimited'
         default:
           $ref: '#/components/responses/Problem'
 
@@ -94,6 +98,8 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/TagDto'
+        '429':
+          $ref: '#/components/responses/RateLimited'
         default:
           $ref: '#/components/responses/Problem'
 
@@ -220,6 +226,8 @@ paths:
                 $ref: '#/components/schemas/PlaceDetailsDto'
         '404':
           $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/RateLimited'
         default:
           $ref: '#/components/responses/Problem'
 
@@ -240,6 +248,8 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/CollectionListItemDto'
+        '429':
+          $ref: '#/components/responses/RateLimited'
         default:
           $ref: '#/components/responses/Problem'
 
@@ -262,6 +272,8 @@ paths:
                 $ref: '#/components/schemas/CollectionDetailsDto'
         '404':
           $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/RateLimited'
         default:
           $ref: '#/components/responses/Problem'
 
@@ -281,6 +293,8 @@ paths:
       responses:
         '404':
           $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/RateLimited'
         default:
           $ref: '#/components/responses/Problem'
 
@@ -432,6 +446,8 @@ components:
     RateLimited:
       description: Превышен лимит запросов
       headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
         Retry-After:
           description: Время до повторного запроса в секундах
           schema:

@@ -379,6 +379,40 @@ public sealed partial class AdminCatalogTests
     }
 
     [Fact]
+    public async Task HttpsLinksWithUnicodePathQueryAndFragmentCanBePublished()
+    {
+        using var author = await Login(await Staff("Editor"));
+        using var moderator = await Login(await Staff("Moderator"));
+        using var visitor = NewClient();
+        var place = await Create(author, ReadyDraft());
+        var draft = await ReadRevision(author, place.LatestRevisionId);
+
+        const string original = "https://example.com/афиша/%7E?q=парк#вход";
+        var escaped = $"https://example.com/{Uri.EscapeDataString("афиша")}/%7E" +
+            $"?q={Uri.EscapeDataString("парк")}#{Uri.EscapeDataString("вход")}";
+        var input = ReadyDraft();
+        input["mapUrl"] = original;
+        input["websiteUrl"] = original;
+        input["sources"] = new[]
+        {
+            new { sourceUrl = original, sourceType = "official", checkedAt = "2026-11-25T09:00:00Z" }
+        };
+
+        var saved = await ReadRevisionResponse(await Put(author, draft, input), HttpStatusCode.OK);
+        Assert.Equal(escaped, saved.Dto.MapUrl);
+        Assert.Equal(escaped, saved.Dto.WebsiteUrl);
+        Assert.Equal(escaped, Assert.Single(saved.Dto.Sources).SourceUrl);
+
+        var approved = await ApproveDraft(author, moderator, saved);
+        await Publish(moderator, approved);
+        var publicPlace = await visitor.GetFromJsonAsync<PlaceDetailsDto>($"/api/v1/places/{place.Slug}");
+        Assert.NotNull(publicPlace);
+        Assert.Equal(escaped, publicPlace.MapUrl);
+        Assert.Equal(escaped, publicPlace.WebsiteUrl);
+        Assert.Equal(escaped, publicPlace.OfficialSourceUrl);
+    }
+
+    [Fact]
     public async Task RecheckedPlaceWithStaleSourceRequiresIndependentSourceRecheck()
     {
         using var author = await Login(await Staff("Editor"));
@@ -396,8 +430,12 @@ public sealed partial class AdminCatalogTests
         var place = await Create(author, input);
         var draft = await ReadRevision(author, place.LatestRevisionId);
 
-        await Problem(await Moderate(author, draft, "submit"),
-            400, "VALIDATION_ERROR");
+        using var stale = await Moderate(author, draft, "submit");
+        await Status(stale, HttpStatusCode.BadRequest);
+        var problem = await stale.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("VALIDATION_ERROR", problem.GetProperty("code").GetString());
+        Assert.False(string.IsNullOrWhiteSpace(
+            problem.GetProperty("errors").GetProperty("sources")[0].GetString()));
         var current = await ReadRevision(author, draft.Dto.Id);
         Assert.Equal("DRAFT", current.Dto.Status);
         Assert.Equal(draft.ETag, current.ETag);

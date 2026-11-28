@@ -50,17 +50,16 @@ public sealed class AdminCatalog(AppDbContext db, TimeProvider clock)
             ?? throw new CatalogEditException(CatalogEditError.NotFound);
         CatalogVersion.RequireMatch(expected, place.Id, place.RowVersion);
 
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await AcquireWriterAsync(place, ct);
+
+        // The versioned parent row protects the base content and the next revision number.
         var source = await RevisionContent.FindAsync(db, request.BaseRevisionId, ct);
         if (source is null || source.Revision.PlaceId != id)
         {
             throw CatalogEditException.Invalid("baseRevisionId", "Base revision must belong to this place.");
         }
 
-        await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        place.RowVersion++;
-        await SaveAsync(ct);
-
-        // The versioned update owns the place row until commit, so only one writer allocates a number.
         var lastNumber = await db.PlaceRevisions.Where(x => x.PlaceId == id).MaxAsync(x => x.RevisionNo, ct);
         var draft = NewDraft(id, authorId, lastNumber + 1);
         var content = source.CopyTo(draft);
@@ -89,9 +88,11 @@ public sealed class AdminCatalog(AppDbContext db, TimeProvider clock)
         }
 
         var priceType = await DraftValidation.ValidateAsync(db, request, ct);
-        var content = RevisionContent.Apply(revision, request, priceType);
+        var place = await db.Places.SingleAsync(x => x.Id == revision.PlaceId, ct);
 
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await AcquireWriterAsync(place, ct);
+        var content = RevisionContent.Apply(revision, request, priceType);
         revision.Version++;
         await SaveAsync(ct);
 
@@ -110,6 +111,12 @@ public sealed class AdminCatalog(AppDbContext db, TimeProvider clock)
         AuthorId = authorId,
         RevisionNo = number
     };
+
+    private async Task AcquireWriterAsync(Place place, CancellationToken ct)
+    {
+        place.RowVersion++;
+        await SaveAsync(ct);
+    }
 
     private async Task SaveAsync(CancellationToken ct)
     {

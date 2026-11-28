@@ -334,9 +334,18 @@ public sealed class AdminModeration(
                     "Provide an HTTPS map URL before submitting or publishing.");
             }
 
+            var hasFreshSource = await PublicSourceQuery.Create(db, now)
+                .AnyAsync(source => source.RevisionId == revision.Id, ct);
+            if (!hasFreshSource)
+            {
+                throw CatalogEditException.Invalid(
+                    "sources",
+                    "Verify an official source and enter its current check date.");
+            }
+
             throw CatalogEditException.Invalid(
                 "revision",
-                "Revision is incomplete or its sources are outdated.");
+                "Revision is incomplete or its check date is outdated.");
         }
     }
 

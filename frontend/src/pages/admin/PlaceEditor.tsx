@@ -635,7 +635,7 @@ export default function PlaceEditor({ create = false }: { create?: boolean }) {
             </div>
             <Field
               label="Дата проверки источника"
-              error={errors["sources[0].checkedAt"]}
+              error={errors["sources[0].checkedAt"] ?? errors.sources}
               hint="Укажите после фактической перепроверки источника. Дата проверки места её не изменяет (UTC)."
             >
               <input
