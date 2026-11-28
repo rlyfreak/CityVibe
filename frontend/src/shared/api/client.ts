@@ -21,7 +21,6 @@ import type {
   ConfigDto,
   CategoryDto,
   TagDto,
-  MediaDto,
   PlaceListItemDto,
   PlaceDetailsDto,
   PagedResponse,
@@ -42,12 +41,11 @@ import type {
   RestoreRequest,
 } from "./types";
 import { ERR } from "./types";
-import { handleMock } from "./mock/server";
 
 const BASE = "/api/v1";
 
-/* Mock включён по умолчанию: fixtures лежат в public/fixtures */
-export const USE_MOCKS = (import.meta.env.VITE_API_MODE ?? "mock") !== "live";
+/* Фикстуры доступны только на dev-сервере. */
+export const USE_MOCKS = import.meta.env.DEV && import.meta.env.VITE_API_MODE !== "live";
 export const ADMIN_SESSION_EXPIRED = "cityvibe:admin-session-expired";
 
 /* ============================================================
@@ -160,6 +158,7 @@ async function raw<T>(
   if (opts.body != null) headers["content-type"] = "application/json";
 
   if (USE_MOCKS) {
+    const { handleMock } = await import("./mock/server");
     const [purePath, queryString] = path.split("?");
     const res = await handleMock({
       method: opts.method ?? "GET",
@@ -417,9 +416,6 @@ export const api = {
     ),
 
   /* ---------- Изображения ---------- */
-  adminMedia: (signal?: AbortSignal) => get<MediaDto[]>("/admin/media", signal),
-  uploadMedia: (body: { mime: string; dataUrl: string; altText: string }) =>
-    mutate<MediaDto>("/admin/media", "POST", body),
 
   /* ---------- Очередь и журнал ---------- */
   queue: (params: URLSearchParams, signal?: AbortSignal) =>

@@ -17,7 +17,6 @@ import {
   can,
   invalidateAfter,
 } from "../../shared/api/admin";
-import { MediaManager } from "../../shared/ui/MediaManager";
 import { fmtDate, fmtDateTime, plural, shortId } from "../../shared/lib";
 import { Icon } from "../../shared/ui/icons";
 import {
@@ -429,7 +428,6 @@ export function CollectionEditor({ create = false }: { create?: boolean }) {
       description: form.description.trim(),
       reviewDueAt: form.reviewDueAt,
       items: reindex(form.items),
-      ...(USE_MOCKS ? { media: form.media?.slice(0, 1) ?? [] } : {}),
     };
     try {
       if (create) {
@@ -589,16 +587,6 @@ export function CollectionEditor({ create = false }: { create?: boolean }) {
               </Field>
             )}
           </section>
-          {USE_MOCKS && (
-            <MediaManager
-              value={form.media ?? []}
-              onChange={(media) => set({ media: media.slice(0, 1) })}
-              max={1}
-              disabled={readOnly}
-              title="Обложка"
-              hint="Одно изображение для списка подборок и её страницы."
-            />
-          )}
           <section className="card adm-block">
             <h3>
               Состав и порядок · {form.items.length}{" "}

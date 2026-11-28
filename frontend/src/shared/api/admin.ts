@@ -449,19 +449,3 @@ export function actorLabel(
    Изображения
    URL картинок не входят в DTO ревизии — редактор берёт их из библиотеки.
    ============================================================ */
-export const useMediaLibrary = () =>
-  useQuery({
-    queryKey: ["admin", "media"],
-    queryFn: ({ signal }) => api.adminMedia(signal),
-    staleTime: 60_000,
-    retry: retryRule,
-  });
-
-export function useUploadMedia() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (body: { mime: string; dataUrl: string; altText: string }) =>
-      api.uploadMedia(body),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin", "media"] }),
-  });
-}
