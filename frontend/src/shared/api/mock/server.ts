@@ -447,7 +447,7 @@ function validatePlaceForSubmit(r: PlaceRev) {
     source.sourceType === "official" && isHttps(source.sourceUrl));
   if (!officialSources.length) errors.sources = ["Нужен официальный HTTPS-источник"];
   else if (!officialSources.some(source => isFreshSourceCheck(source.checkedAt, now)))
-    errors["sources[0].checkedAt"] = ["Укажите актуальную дату проверки официального источника"];
+    errors.sources = ["Укажите актуальную дату проверки официального источника"];
   if (Object.keys(errors).length)
     fail(
       400,
