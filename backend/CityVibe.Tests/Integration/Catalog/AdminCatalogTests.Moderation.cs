@@ -379,6 +379,48 @@ public sealed partial class AdminCatalogTests
     }
 
     [Fact]
+    public async Task RecheckedPlaceWithStaleSourceRequiresIndependentSourceRecheck()
+    {
+        using var author = await Login(await Staff("Editor"));
+        var input = ReadyDraft();
+        input["sources"] = new[]
+        {
+            new
+            {
+                sourceUrl = "https://example.com/source",
+                sourceType = "official",
+                checkedAt = "2021-09-10T12:00:00Z"
+            }
+        };
+
+        var place = await Create(author, input);
+        var draft = await ReadRevision(author, place.LatestRevisionId);
+
+        await Problem(await Moderate(author, draft, "submit"),
+            400, "VALIDATION_ERROR");
+        var current = await ReadRevision(author, draft.Dto.Id);
+        Assert.Equal("DRAFT", current.Dto.Status);
+        Assert.Equal(draft.ETag, current.ETag);
+
+        input["sources"] = new[]
+        {
+            new
+            {
+                sourceUrl = "https://example.com/source",
+                sourceType = "official",
+                checkedAt = "2026-11-25T09:00:00Z"
+            }
+        };
+        var corrected = await ReadRevisionResponse(
+            await Put(author, current, input), HttpStatusCode.OK);
+        Assert.Equal(current.Dto.CheckedAt, corrected.Dto.CheckedAt);
+        var submitted = await ReadRevisionResponse(
+            await Moderate(author, corrected, "submit"), HttpStatusCode.OK);
+
+        Assert.Equal("PENDING_REVIEW", submitted.Dto.Status);
+    }
+
+    [Fact]
     public async Task ConcurrentModerationCommitsOnlyOneTransition()
     {
         var editor = await Staff("Editor");

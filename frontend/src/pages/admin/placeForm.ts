@@ -1,4 +1,5 @@
 import type { ContentSourceInput, PlaceRevisionDto, PlaceRevisionInput } from "../../shared/api/types";
+import { isFreshRevisionCheck, isFreshSourceCheck } from "../../shared/api/catalogFreshness";
 
 type TextField = "description" | "categoryId" | "address" | "openingHours" |
   "websiteUrl" | "mapUrl" | "ageLabel" | "checkedAt";
@@ -30,7 +31,7 @@ export function placeForm(revision?: PlaceRevisionDto): PlaceForm {
     tagIds: revision?.tagIds ?? [],
     media: revision?.media ?? [],
     sources: revision?.sources.map(({ sourceUrl, sourceType, checkedAt, evidenceNote }) =>
-      ({ sourceUrl, sourceType, checkedAt, evidenceNote })) ?? [],
+      ({ sourceUrl, sourceType, checkedAt: checkedAt ? utc(checkedAt) : "", evidenceNote })) ?? [],
   };
 }
 
@@ -41,6 +42,11 @@ function utc(value: string): string {
   if (value.endsWith("Z")) return value;
   if (value.endsWith("+00:00")) return value.slice(0, -6) + "Z";
   return new Date(value).toISOString();
+}
+
+// Date-only input denotes the start of the selected UTC day, never noon in the future.
+export function dateInputUtc(value: string): string {
+  return value ? `${value}T00:00:00Z` : "";
 }
 
 export function placePayload({ slug: _slug, ...form }: PlaceForm): PlaceRevisionInput {
@@ -58,7 +64,7 @@ export function placePayload({ slug: _slug, ...form }: PlaceForm): PlaceRevision
     sources: form.sources.filter(s => s.sourceUrl.trim()).map(source => ({
       sourceUrl: source.sourceUrl.trim(),
       sourceType: source.sourceType.trim(),
-      checkedAt: utc(source.checkedAt || form.checkedAt),
+      checkedAt: utc(source.checkedAt),
       evidenceNote: nullable(source.evidenceNote ?? ""),
     })),
   };
@@ -67,14 +73,18 @@ export function placePayload({ slug: _slug, ...form }: PlaceForm): PlaceRevision
 const validHttps = (value: string) => /^https:\/\/[^/\s\\]/.test(value) &&
   URL.canParse(value) && !/[\s\\]/.test(value);
 
-export function missingForSubmit(form: PlaceForm): Record<string, string> {
+export function missingForSubmit(form: PlaceForm, now = Date.now()): Record<string, string> {
   const missing: Record<string, string> = {};
   if (!form.name.trim()) missing.name = "название";
   if (!form.address.trim()) missing.address = "адрес";
   if (!form.description.trim()) missing.description = "описание";
   if (!form.categoryId) missing.categoryId = "категория";
-  if (!form.checkedAt) missing.checkedAt = "дата проверки";
-  if (!form.sources[0]?.sourceUrl) missing.sources = "официальный источник";
+  if (!isFreshRevisionCheck(form.checkedAt, now)) missing.checkedAt = "актуальная дата проверки места";
+  const officialSources = form.sources.filter(source =>
+    source.sourceType.trim() === "official" && validHttps(source.sourceUrl.trim()));
+  if (!officialSources.length) missing.sources = "официальный HTTPS-источник";
+  else if (!officialSources.some(source => isFreshSourceCheck(source.checkedAt, now)))
+    missing["sources[0].checkedAt"] = "актуальная дата проверки официального источника";
   if (!validHttps(form.mapUrl.trim())) missing.mapUrl = "корректная HTTPS-ссылка на карту";
   return missing;
 }
@@ -109,7 +119,7 @@ export function validateDraft(form: PlaceForm, create: boolean) {
     if (!source.sourceUrl.trim()) return;
     const prefix = `sources[${index}]`;
     if (!validHttps(source.sourceUrl.trim())) errors[`${prefix}.sourceUrl`] = "Нужна абсолютная HTTPS-ссылка";
-    if (!Number.isFinite(Date.parse(source.checkedAt || form.checkedAt))) errors.checkedAt = "Укажите дату проверки источника";
+    if (!Number.isFinite(Date.parse(source.checkedAt))) errors[`${prefix}.checkedAt`] = "Укажите дату проверки источника";
     if (Array.from(source.sourceType.trim()).length > 50) errors[`${prefix}.sourceType`] = "До 50 символов";
     if (Array.from(source.evidenceNote?.trim() ?? "").length > 2000) errors[`${prefix}.evidenceNote`] = "До 2000 символов";
   });
