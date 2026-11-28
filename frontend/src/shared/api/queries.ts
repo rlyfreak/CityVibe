@@ -1,14 +1,15 @@
 /* Публичные хуки. Каталог не кэшируем надолго: видимость должна быть свежей (§12). */
-import { useQuery, keepPreviousData } from "@tanstack/react-query";
+import { queryOptions, useQuery } from "@tanstack/react-query";
 import { api, ApiError } from "./client";
 import { ERR } from "./types";
 import { filtersToParams, type CatalogFilters } from "../lib";
 
 /* Повтор только безопасных GET при временных сбоях (§14) */
 export const retryRule = (count: number, err: unknown) => {
+  if (count >= 2) return false;
   if (err instanceof ApiError)
-    return err.is(ERR.INTERNAL, ERR.UNAVAILABLE) && count < 2;
-  return count < 2;
+    return err.status >= 500 && err.is(ERR.INTERNAL, ERR.UNAVAILABLE);
+  return true;
 };
 export const qk = {
   config: ["config"] as const,
@@ -41,15 +42,14 @@ export const useTags = () =>
     staleTime: 5 * 60_000,
     retry: retryRule,
   });
-export function usePlaces(f: CatalogFilters) {
-  return useQuery({
+export const placesQueryOptions = (f: CatalogFilters) =>
+  queryOptions({
     queryKey: qk.places(f),
     queryFn: ({ signal }) => api.places(filtersToParams(f), signal),
-    placeholderData: keepPreviousData,
     staleTime: 0,
     retry: retryRule,
   });
-}
+export const usePlaces = (f: CatalogFilters) => useQuery(placesQueryOptions(f));
 export const usePlace = (slug: string) =>
   useQuery({
     queryKey: qk.place(slug),

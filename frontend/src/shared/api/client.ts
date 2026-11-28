@@ -200,7 +200,7 @@ async function raw<T>(
 
   /* Ответ не от API: прокси не настроен, backend лежит или путь неверный.
      Не подменяем это кодом SERVICE_UNAVAILABLE — причина другая. */
-  if (!isApiContent) {
+  if (!isApiContent && res.status !== 429) {
     throw new ApiError(
       {
         type: "about:blank",
@@ -214,14 +214,19 @@ async function raw<T>(
   }
 
   if (!res.ok) {
+    const problem: ApiProblem = body ?? {
+      type: "about:blank",
+      title: "Сервис недоступен",
+      status: res.status,
+      code: ERR.UNAVAILABLE,
+      traceId: "",
+    };
     throw new ApiError(
-      (body ?? {
-        type: "about:blank",
-        title: "Сервис недоступен",
+      {
+        ...problem,
         status: res.status,
-        code: ERR.UNAVAILABLE,
-        traceId: "",
-      }) as ApiProblem,
+        code: res.status === 429 ? ERR.RATE : problem.code,
+      },
       contentType,
       res.headers.get("Retry-After"),
     );
