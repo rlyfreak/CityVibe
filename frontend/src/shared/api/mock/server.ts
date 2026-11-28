@@ -14,10 +14,8 @@
    • Роли: Editor — контент; Moderator — контент + очередь;
      Admin — всё, включая удаление и журнал.
 
-   Бюджет (изменение по решению команды, см. docs/api/BUDGET-FILTER-CHANGE.md):
-   budget_max означает «можно ли позволить себе поход», поэтому
-   сравнивается с известной НИЖНЕЙ границей цены. Место 300–600 ₽
-   попадает в подбор при бюджете 400 ₽. UNKNOWN не проходит.
+   Бюджет сравниваем с верхней границей цены, как в контракте v1.
+   Без верхней границы (FROM и UNKNOWN) место не попадает в выдачу с бюджетом.
 
    Владение датами проверки:
    • PlaceRevisionInput содержит checkedAt — его задаёт редактор.
@@ -259,6 +257,11 @@ function placeDetails(db: Db, e: Entity, r: PlaceRev) {
   };
 }
 /* ---------- Фильтры каталога ---------- */
+const knownUpperPrice = (revision: PlaceRev) =>
+  revision.priceType === "FROM" || revision.priceType === "UNKNOWN"
+    ? null
+    : revision.priceMaxKopecks;
+
 function matchPlace(db: Db, r: PlaceRev, q: URLSearchParams): boolean {
   const budget = q.get("budget_max");
   const duration = q.get("duration_max");
@@ -271,11 +274,8 @@ function matchPlace(db: Db, r: PlaceRev, q: URLSearchParams): boolean {
         budget_max: ["Budget must be between 0 and 1000000."],
       });
     }
-    const kop = rub * 100;
-    /* Сравниваем с известной нижней границей: место 300–600 ₽
-       доступно при бюджете 400 ₽. UNKNOWN не проходит — цены нет. */
-    const lower = r.priceType === "FREE" ? 0 : r.priceMinKopecks;
-    if (lower == null || lower > kop) return false;
+    const maximum = knownUpperPrice(r);
+    if (maximum == null || maximum > rub * 100) return false;
   }
 
   if (duration != null) {
@@ -703,12 +703,9 @@ export async function handleMock(req: MockReq): Promise<MockRes> {
 
       rows.sort((a, b) => {
         if (sort === "price_asc") {
-          const key = (r: PlaceRev) =>
-            ["FREE", "FIXED", "RANGE"].includes(r.priceType) &&
-            r.priceMaxKopecks != null
-              ? r.priceMaxKopecks
-              : Infinity;
-          if (key(a.r) !== key(b.r)) return key(a.r) - key(b.r);
+          const aPrice = knownUpperPrice(a.r) ?? Infinity;
+          const bPrice = knownUpperPrice(b.r) ?? Infinity;
+          if (aPrice !== bPrice) return aPrice - bPrice;
         }
         return (
           a.r.name.localeCompare(b.r.name, "ru") || a.e.id.localeCompare(b.e.id)
