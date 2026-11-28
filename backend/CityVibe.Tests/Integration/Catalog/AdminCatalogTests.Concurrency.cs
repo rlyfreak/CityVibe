@@ -17,10 +17,10 @@ public sealed partial class AdminCatalogTests
         await using var scope = Scope();
         var db = Database(scope);
         await using var rowLock = await db.Database.BeginTransactionAsync();
-        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT id FROM place_revisions WHERE id = {revision.Dto.Id} FOR UPDATE");
+        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT id FROM places WHERE id = {place.Id} FOR UPDATE");
         var firstWrite = Put(first, revision, Draft("First writer", [Quiet]));
         var secondWrite = Put(second, revision, Draft("Second writer", [Art]));
-        await WaitForTwoUpdates("place_revisions");
+        await WaitForTwoUpdates("places");
         await rowLock.CommitAsync();
 
         var results = await Task.WhenAll(firstWrite, secondWrite);
@@ -31,6 +31,39 @@ public sealed partial class AdminCatalogTests
         Assert.Equal(winner.Dto.Name == "First writer" ? Quiet : Art,
             await db.PlaceRevisionTags.Where(x => x.RevisionId == saved.Id).Select(x => x.TagId).SingleAsync());
         Assert.Equal(Assert.Single(winner.Dto.Sources).Id, (await db.ContentSources.SingleAsync(x => x.RevisionId == saved.Id)).Id);
+    }
+
+    [Fact]
+    public async Task PlaceForkWithStaleObjectETagCannotCopyAcrossConcurrentPut()
+    {
+        using var author = await Login(await Staff("Editor"));
+        using var forker = await Login(await Staff("Editor"));
+        var place = await Create(author, Draft("Before", [Quiet]));
+        var draft = await ReadRevision(author, place.LatestRevisionId);
+
+        await using var scope = Scope();
+        var db = Database(scope);
+        await using var rowLock = await db.Database.BeginTransactionAsync();
+        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT id FROM places WHERE id = {place.Id} FOR UPDATE");
+        var put = Put(author, draft, Draft("After", [Art], "replacement"));
+        await WaitForBlockedCommands("UPDATE places%", 1);
+        var fork = Fork(forker, place, draft.Dto.Id);
+        await WaitForTwoUpdates("places");
+        await rowLock.CommitAsync();
+
+        var saved = await ReadRevisionResponse(await put, HttpStatusCode.OK);
+        await Problem(await fork, 412, "VERSION_CONFLICT");
+        Assert.Equal(1, await db.PlaceRevisions.CountAsync(x => x.PlaceId == place.Id));
+
+        var current = Assert.Single((await List(forker, $"q={place.Slug}")).Items);
+        Assert.NotEqual(place.Etag, current.Etag);
+        var copy = await ReadRevisionResponse(await Fork(forker, current, draft.Dto.Id), HttpStatusCode.Created);
+        Assert.Equal(("After", 2), (copy.Dto.Name, copy.Dto.RevisionNo));
+        Assert.Equal(saved.Dto.TagIds, copy.Dto.TagIds);
+        var source = Assert.Single(saved.Dto.Sources);
+        var copiedSource = Assert.Single(copy.Dto.Sources);
+        Assert.NotEqual(source.Id, copiedSource.Id);
+        Assert.Equal(source with { Id = copiedSource.Id }, copiedSource);
     }
 
     [Fact]
@@ -89,6 +122,7 @@ public sealed partial class AdminCatalogTests
         Assert.False(await db.Places.AnyAsync(x => x.Slug == slug));
         var saved = await db.PlaceRevisions.SingleAsync(x => x.PlaceId == originalPlace.Id);
         Assert.Equal((original.Dto.Name, 1L), (saved.Name, saved.Version));
+        Assert.Equal(1, (await db.Places.SingleAsync(x => x.Id == originalPlace.Id)).RowVersion);
         Assert.Equal(Quiet, (await db.PlaceRevisionTags.SingleAsync(x => x.RevisionId == saved.Id)).TagId);
         Assert.Equal(Assert.Single(original.Dto.Sources).Id, (await db.ContentSources.SingleAsync(x => x.RevisionId == saved.Id)).Id);
         Assert.Equal(1, await db.PlaceRevisions.CountAsync(x => x.PlaceId == forkBase.Id));
