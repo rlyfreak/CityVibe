@@ -7,6 +7,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'database-state.ps1')
 $composeFile = Join-Path $PSScriptRoot '../../compose.release.yaml'
 $composeArgs = @('compose', '-p', $Project, '--env-file', (Resolve-Path -LiteralPath $EnvFile).Path, '-f', $composeFile)
 function Invoke-Compose {
@@ -16,9 +17,8 @@ function Invoke-Compose {
 
 Invoke-Compose config --quiet
 Invoke-Compose up -d --wait --no-recreate postgres
-if (!$BackupArchive) {
-    $state = Invoke-Compose exec -T postgres sh -eu -c 'exec psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -c "$1"' initialize "SELECT count(*) FROM pg_class WHERE relnamespace = 'public'::regnamespace"
-    if ($state -ne '0') { throw 'A deployment to an existing database requires -BackupArchive.' }
+if (!$BackupArchive -and !(Test-ReleaseDatabaseEmpty $composeArgs)) {
+    throw 'A deployment to an existing database requires -BackupArchive.'
 }
 Invoke-Compose stop api
 if ($BackupArchive) {
