@@ -270,7 +270,7 @@ paths:
       tags: [Media]
       operationId: getMedia
       summary: Получение публичного изображения
-      description: В режиме MVP с плейсхолдерами всегда возвращает 404.
+      description: В режиме MVP с плейсхолдерами возвращает 404 при доступной публичной квоте. При превышении квоты возвращает 429.
       parameters:
         - name: id
           in: path
