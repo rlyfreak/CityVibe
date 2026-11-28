@@ -1,0 +1,81 @@
+x-logging: &logging
+  driver: local
+  options:
+    max-size: 10m
+    max-file: "3"
+
+x-api: &api
+  image: ${CITYVIBE_API_IMAGE:?Set CITYVIBE_API_IMAGE}
+  env_file: ${CITYVIBE_API_ENV_FILE:?Set CITYVIBE_API_ENV_FILE}
+  environment:
+    ASPNETCORE_ENVIRONMENT: Production
+    AllowedHosts: ${CITYVIBE_ALLOWED_HOSTS:?Set CITYVIBE_ALLOWED_HOSTS}
+    ASPNETCORE_HTTP_PORTS: "8080"
+    ReverseProxy__KnownProxies__0: ${CITYVIBE_PROXY_IP:-172.31.245.14}
+    Logging__Console__FormatterName: json
+    Logging__LogLevel__Microsoft.EntityFrameworkCore.Database.Command: Warning
+  logging: *logging
+
+services:
+  gateway:
+    image: ${CITYVIBE_GATEWAY_IMAGE:?Set CITYVIBE_GATEWAY_IMAGE}
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "${CITYVIBE_BIND:-127.0.0.1}:${CITYVIBE_HTTPS_PORT:-8443}:8443"
+    volumes:
+      - type: bind
+        source: ${CITYVIBE_TLS_DIR:?Set CITYVIBE_TLS_DIR}
+        target: /etc/nginx/tls
+        read_only: true
+        bind:
+          create_host_path: false
+    networks:
+      edge:
+        ipv4_address: ${CITYVIBE_PROXY_IP:-172.31.245.14}
+    logging: *logging
+
+  api:
+    <<: *api
+    restart: unless-stopped
+    networks:
+      - edge
+      - data
+    volumes:
+      - key_ring:/home/app/.aspnet/DataProtection-Keys
+
+  migrate:
+    <<: *api
+    profiles: [operations]
+    command: [migrate]
+    restart: "no"
+    networks:
+      - data
+
+  postgres:
+    image: ${CITYVIBE_POSTGRES_IMAGE:-postgres:17}
+    restart: unless-stopped
+    env_file: ${CITYVIBE_POSTGRES_ENV_FILE:?Set CITYVIBE_POSTGRES_ENV_FILE}
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -h 127.0.0.1 -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - data
+    logging: *logging
+
+networks:
+  edge:
+    ipam:
+      config:
+        - subnet: ${CITYVIBE_PROXY_SUBNET:-172.31.245.0/28}
+  data:
+    internal: true
+
+volumes:
+  postgres_data:
+  key_ring:
