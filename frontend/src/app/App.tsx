@@ -164,10 +164,7 @@ function Layout() {
             </div>
             <div>
               <h4>Связь</h4>
-              <Link to="/contact">Написать нам</Link>
-              <a href="mailto:operator@cityvibe.example">
-                operator@cityvibe.example
-              </a>
+              <Link to="/contact">Обратная связь</Link>
               <Link to="/admin/login">Вход для команды</Link>
             </div>
           </div>

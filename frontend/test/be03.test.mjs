@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { StaticRouter, Route, Routes } from "react-router-dom";
 import { createServer } from "vite";
 
 async function testServer(context, mode, fetchHandler) {
@@ -46,6 +50,92 @@ async function fixtureFetch(path) {
 
 const rejects = (promise, status, code) =>
   assert.rejects(promise, error => error.status === status && error.code === code);
+
+test("removing the budget filter preserves other filters and distinguishes zero from no budget", async context => {
+  const server = await testServer(context, "live");
+  const { activeFilterChips, filtersToParams, parseFilters } = await server.ssrLoadModule("/src/shared/lib.ts");
+  const filters = parseFilters(new URLSearchParams("budget_max=1500&duration_max=90&q=музей"));
+  const budget = activeFilterChips(filters, slug => slug, slug => slug).find(chip => chip.key === "budget");
+  const params = filtersToParams({ ...filters, ...budget.patch(filters) });
+  assert.equal(params.has("budget_max"), false);
+  assert.equal(params.get("duration_max"), "90");
+  assert.equal(params.get("q"), "музей");
+  assert.equal(parseFilters(new URLSearchParams("budget_max=")).budgetMax, null);
+  const free = parseFilters(new URLSearchParams("budget_max=0"));
+  assert.equal(free.budgetMax, 0);
+  assert.equal(filtersToParams(free).get("budget_max"), "0");
+});
+
+test("catalog GET retries temporary failures and respects HTTP 4xx even with a damaged response body", async context => {
+  const problem = (status, code) => ({ type: "about:blank", status, code, title: code, traceId: "" });
+  const cases = [
+    { status: 429, code: "RATE_LIMIT_EXCEEDED", body: problem(429, "RATE_LIMIT_EXCEEDED"), calls: 1 },
+    { status: 429, code: "RATE_LIMIT_EXCEEDED", malformed: true, calls: 1 },
+    { status: 429, code: "RATE_LIMIT_EXCEEDED", html: true, calls: 1 },
+    { status: 400, code: "SERVICE_UNAVAILABLE", malformed: true, calls: 1 },
+    { status: 400, code: "INTERNAL_ERROR", body: problem(500, "INTERNAL_ERROR"), calls: 1 },
+    { status: 503, code: "SERVICE_UNAVAILABLE", body: problem(503, "SERVICE_UNAVAILABLE"), calls: 3 },
+    { networkError: true, calls: 3 },
+  ];
+  let scenario;
+  let calls = 0;
+  const server = await testServer(context, "live", async (path, options) => {
+    assert.match(path, /^\/api\/v1\/places\?/);
+    assert.equal(options.method, "GET");
+    calls += 1;
+    if (scenario.networkError) throw new TypeError("Network error");
+    const headers = {
+      "Content-Type": scenario.html ? "text/html" : "application/problem+json",
+      ...(scenario.status === 429 ? { "Retry-After": "17" } : {}),
+    };
+    const body = scenario.html ? "<p>Too many requests</p>" :
+      scenario.malformed ? "{" : JSON.stringify(scenario.body);
+    return new Response(body, { status: scenario.status, headers });
+  });
+  const { placesQueryOptions } = await server.ssrLoadModule("/src/shared/api/queries.ts");
+  const { parseFilters } = await server.ssrLoadModule("/src/shared/lib.ts");
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } });
+  context.after(() => queryClient.clear());
+  for (const [index, testCase] of cases.entries()) {
+    scenario = testCase;
+    calls = 0;
+    const filters = parseFilters(new URLSearchParams(`q=scenario-${index}`));
+    await assert.rejects(queryClient.fetchQuery(placesQueryOptions(filters)), error => {
+      if (testCase.networkError) return error instanceof TypeError && error.message === "Network error";
+      if (testCase.status === 429) assert.match(error.userMessage, /17 сек/);
+      return error.status === testCase.status && error.code === testCase.code;
+    });
+    assert.equal(calls, testCase.calls, `scenario ${index}`);
+  }
+});
+
+test("a pending filtered catalog query does not show the previous results", async context => {
+  const server = await testServer(context, "live", async (_path, options) => {
+    await new Promise((_resolve, reject) => {
+      options.signal.addEventListener("abort", () => reject(options.signal.reason), { once: true });
+    });
+  });
+  const { placesQueryOptions } = await server.ssrLoadModule("/src/shared/api/queries.ts");
+  const { parseFilters } = await server.ssrLoadModule("/src/shared/lib.ts");
+  const queryClient = new QueryClient();
+  context.after(() => queryClient.clear());
+  const original = placesQueryOptions(parseFilters(new URLSearchParams()));
+  queryClient.setQueryData(original.queryKey, { items: [{ id: "outside-budget" }], total: 1 });
+  const observer = new QueryObserver(queryClient, original);
+  assert.equal(observer.getCurrentResult().data.total, 1);
+
+  const filtered = placesQueryOptions(parseFilters(new URLSearchParams("budget_max=1500")));
+  observer.setOptions(filtered);
+  const unsubscribe = observer.subscribe(() => {});
+  try {
+    const result = observer.getCurrentResult();
+    assert.equal(result.isFetching, true);
+    assert.equal(result.isPending, true);
+    assert.equal(result.data, undefined);
+  } finally {
+    unsubscribe();
+  }
+});
 
 test("login preserves an internal admin destination and drops untrusted return paths", async context => {
   const server = await testServer(context, "mock", fixtureFetch);
@@ -359,4 +449,28 @@ test("mock keeps disabled media and P1 routes unavailable", async context => {
     assert.equal(result.body.code, "NOT_FOUND");
     assert.equal(result.headers["Cache-Control"], "no-store");
   }
+});
+
+test("demo legal pages describe contact availability without collecting or sending messages", async context => {
+  const server = await testServer(context, "live", () => assert.fail("Unexpected API request"));
+
+  const { ContactPage, LegalPage } = await server.ssrLoadModule("/src/pages/LegalPage.tsx");
+  const render = path => renderToStaticMarkup(
+    createElement(StaticRouter, { location: path },
+      createElement(Routes, null,
+        createElement(Route, { path: "/contact", element: createElement(ContactPage) }),
+        createElement(Route, { path: "/legal/:kind", element: createElement(LegalPage) }),
+      ),
+    ),
+  );
+
+  for (const path of ["/contact", "/legal/privacy", "/legal/terms", "/legal/cookies", "/legal/moderation"]) {
+    const html = render(path);
+    assert.match(html, /<h1>/);
+    assert.doesNotMatch(html, /mailto:|<form\b|<textarea\b|<input\b|operator@cityvibe\.example/);
+  }
+  assert.match(render("/contact"), /приём обращений недоступен/);
+  assert.match(render("/legal/privacy"), /приём обращений недоступен/);
+  assert.match(render("/legal/moderation"), /приём жалоб недоступен/);
+  assert.match(render("/legal/constructor"), /Страница не найдена/);
 });
