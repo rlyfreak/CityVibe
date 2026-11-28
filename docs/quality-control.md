@@ -27,6 +27,31 @@ GitHub Step Summary. JSON сканирования остаётся в журн�
 выполняются. Архитектурный движок `aislop` выключен в конфигурации,
 поскольку границы backend проверяет ArchUnitNET.
 
+### Frontend CI
+
+`Build, test and audit frontend` использует Node.js 24.18.0,
+`npm ci`, `npm run build` (TypeScript и Vite), `npm test`
+и `npm audit --omit=dev --audit-level=high`. Даже с
+`VITE_API_MODE=mock` production-артефакт обязан содержать
+`dist/brand/logo-round.png`, не содержать `dist/fixtures`
+и маркер реализации mock в `dist/assets`. Workflow запускается
+при изменениях `frontend/**` или собственной конфигурации, а также
+вручную. Backend CI запускается на каждом PR в main и push в main.
+
+### Проверенная интеграция — 28.11.2026
+
+| Проверка | Результат | Доказательство |
+|---|---|---|
+| Backend Release, PostgreSQL 17, ArchUnitNET | 260 прошло, 0 упало, 0 пропущено | [Backend CI на 7667a42](https://github.com/rlyfreak/CityVibe/actions/runs/46173050692) |
+| Frontend build, tests, production audit | 14 прошло, 0 упало, 0 пропущено | [Frontend CI на 7667a42](https://github.com/rlyfreak/CityVibe/actions/runs/46173103857) |
+| aislop (advisory) | 74/100, порог 70; 149 предупреждений, 0 ошибок на проверенном кандидате | [QA-07 на 55b479e](https://github.com/rlyfreak/CityVibe/issues/35#issuecomment-7242794348) |
+| Локальный live/HTTPS, CSP и резерв | Pass в выполненном объёме | [QA-08](https://github.com/rlyfreak/CityVibe/issues/36#issuecomment-7242802803) · [QA-09](https://github.com/rlyfreak/CityVibe/issues/37#issuecomment-7242793443) |
+
+Итоговый merge-коммит `7667a42` сохранил дерево проверенного
+`55b479e`. 274 успешных автотеста не заменяют полную физическую,
+эксплуатационную и командную приёмку. Оставшиеся проверки перечислены
+в [Demo acceptance](demo-acceptance.md).
+
 ## Локальное воспроизведение
 
 Установите версии инструментов, указанные выше, и SDK из `global.json`.
@@ -56,6 +81,13 @@ git diff --check
 Проверяйте JSON и журнал соответствующего шага. Статус `SKIP` у теста
 ArchUnitNET означает, что необходимой production-области пока нет.
 Его нельзя засчитывать как проверку соответствующего ограничения.
+
+Для frontend из каталога `frontend`:
+
+    npm ci
+    npm run build
+    npm test
+    npm audit --omit=dev --audit-level=high
 
 ## Перевод в обязательный quality gate
 

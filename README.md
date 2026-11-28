@@ -4,11 +4,11 @@ CityVibe — a web platform for discovering urban places, leisure activities and
 ## Технологический стек
 
 - Backend: ASP.NET Core, .NET 10 LTS
-- Frontend: React, TypeScript, Vite (в разработке)
+- Frontend: React 18, TypeScript, Vite 7, TanStack Query
 - Database: PostgreSQL 17
 - ORM: Entity Framework Core
-- Testing: xUnit
-- Infrastructure: Docker Compose
+- Testing: xUnit, ArchUnitNET, Node.js test runner
+- Infrastructure: Docker Compose, Nginx (TLS, единый origin)
 - CI: GitHub Actions
 
 ## Требования к окружению
@@ -17,7 +17,8 @@ CityVibe — a web platform for discovering urban places, leisure activities and
 - .NET 10 SDK (см. global.json)
 - Docker Desktop или Docker Engine
 - Docker Compose v2
-- PowerShell для локальных скриптов Windows
+- Node.js 24.18.0 и npm (версия Node.js в Frontend CI)
+- PowerShell 7 для скриптов развёртывания; локальные Windows-команды ниже также используют PowerShell
 
 ## Структура проекта
 
@@ -76,13 +77,29 @@ ConnectionStrings__DefaultConnection.
 
     dotnet run --project backend/CityVibe.Api
 
-Адрес приложения отображается в терминале.
+Адрес приложения отображается в терминале. Для профиля HTTP локальный API слушает `http://localhost:5100`.
 
 ### Быстрый запуск на Windows (после настройки `.env`)
 
     .\infra\scripts\start-backend.ps1
 
 Скрипт запускает PostgreSQL, настраивает подключение, восстанавливает зависимости и применяет миграции до запуска API. При ошибке любого подготовительного шага запуск прекращается. Повторный запуск не удаляет Docker Volume и применяет только отсутствующие миграции. Скрипт предназначен для локальной разработки; в production миграции выполняются отдельным этапом деплоя.
+
+### 8. Запуск frontend (отдельный терминал)
+
+    cd frontend
+    npm ci
+    $env:VITE_API_MODE = 'live'
+    npm run dev
+
+Откройте http://127.0.0.1:5173. Vite проксирует `/api` на
+`http://127.0.0.1:5100`; административный вход — `/admin/login`.
+На Linux/macOS используйте `VITE_API_MODE=live npm run dev`.
+Без live dev-сервер использует mock и синтетические fixtures. Production
+всегда работает с реальным API; mock и fixtures не входят в сборку.
+Подробности — [frontend/README.md](frontend/README.md).
+Для живой админки нужны отдельные служебные учётные записи; создание
+описано в [инструкции выкладки](docs/release-operations.md#чистый-запуск).
 
 ## Health Checks
 
@@ -105,11 +122,25 @@ ConnectionStrings__DefaultConnection.
 
     dotnet test backend/CityVibe.sln --filter "Category!=PostgreSql"
 
+Для frontend из его каталога:
+
+    npm ci
+    npm run build
+    npm test
+    npm audit --omit=dev --audit-level=high
+
+Полные CI-проверки и рекомендательный анализ — [контроль качества](docs/quality-control.md).
+
 ## Остановка PostgreSQL
+
+    docker compose stop postgres
+
+Для демонтажа локального Compose-проекта без удаления данных:
 
     docker compose down
 
-Данные сохраняются в Docker Volume.
+Данные сохраняются в именованном Docker Volume. Не используйте `down -v`
+для обычной остановки и не удаляйте тома других стендов.
 
 ## Публичные лимиты API и reverse proxy (OPS-02)
 
@@ -141,7 +172,21 @@ RateLimiting__MaxTrackedIps задаёт число отдельных IP-зап
 
 ## Демонстрационная сборка
 
-Для проверки ограничений, сценария показа и ручной приёмки используйте [инструкцию демонстрационной сборки](docs/demo-acceptance.md).
+Demo включает публичный каталог, подборки, фильтры и карточки,
+служебную панель редактора/модератора, публикацию, скрытие, восстановление
+и аудит. Для показа используются синтетические данные и HTTPS.
+Медиа — плейсхолдеры; афиша, аналитика и приём обращений отключены.
+Контакт оператора — информационная заглушка без формы, почтового адреса
+и обещания доставки. Рабочий контакт и процедура обращений обязательны
+перед публичным запуском.
+
+- [Приёмка Demo](docs/demo-acceptance.md)
+- [Офлайн-резерв и сценарий показа](docs/demo-reserve.md)
+- [Развёртывание, резервное копирование и восстановление](docs/release-operations.md)
+- [API v1](docs/api/contract-v1.md)
+- [Архитектурные тесты](docs/architecture-tests.md)
+- [Контроль качества](docs/quality-control.md)
+- [История QA и текущий статус](docs/qa/qa-01-be02.md)
 
 ## Правила разработки
 
@@ -154,4 +199,21 @@ RateLimiting__MaxTrackedIps задаёт число отдельных IP-зап
 
 ## Текущий статус
 
-MVP находится в активной разработке.
+По состоянию на 28.11.2026 интегрированная сборка Demo в main: [`7667a42`](https://github.com/rlyfreak/CityVibe/commit/7667a4258787bc479ab768d703db6a2b4a2bcfb7),
+с тем же деревом исходников, что и проверенный `55b479e`.
+PR [#67](https://github.com/rlyfreak/CityVibe/pull/67),
+[#69](https://github.com/rlyfreak/CityVibe/pull/69),
+[#68](https://github.com/rlyfreak/CityVibe/pull/68) и
+[#70](https://github.com/rlyfreak/CityVibe/pull/70) слиты с сохранением истории.
+
+- **Техническая регрессия:** 260 backend-тестов с PostgreSQL и ArchUnitNET,
+  14 frontend-тестов — 274/274, без падений и пропусков.
+  [Backend CI](https://github.com/rlyfreak/CityVibe/actions/runs/46173050692) · [Frontend CI](https://github.com/rlyfreak/CityVibe/actions/runs/46173103857) · [независимый QA](https://github.com/rlyfreak/CityVibe/issues/35#issuecomment-7242794348).
+- **Demo:** локальный HTTPS, резерв на ПК и гостевой сценарий на iPhone 12
+  в Safari проверены. [Резерв](https://github.com/rlyfreak/CityVibe/issues/37#issuecomment-7242793443) · [iPhone](https://github.com/rlyfreak/CityVibe/issues/36#issuecomment-7243091032).
+- **Не подтверждено:** Android, фактический внешний маршрут, сетевой
+  контроль с третьего устройства, пилот, целевая внешняя площадка,
+  офлайн-репетиция на ноутбуке показа и командный Go/No-Go.
+- **Публичный релиз:** не выполнен; рабочий контакт и доставка не приняты.
+  Тег `v0.1.0-rc.1` отсутствует. Закрытие GitHub-задачи не заменяет
+  подтверждение критериев приёмки.
