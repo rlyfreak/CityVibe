@@ -30,8 +30,8 @@ internal sealed record RevisionContent(PlaceRevision Revision, Guid[] Tags, Cont
         revision.DurationMinMinutes = draft.DurationMinMinutes;
         revision.DurationMaxMinutes = draft.DurationMaxMinutes;
         revision.OpeningHours = draft.OpeningHours;
-        revision.WebsiteUrl = draft.WebsiteUrl;
-        revision.MapUrl = draft.MapUrl;
+        revision.WebsiteUrl = DraftValidation.EscapeHttpsUrlText(draft.WebsiteUrl);
+        revision.MapUrl = DraftValidation.EscapeHttpsUrlText(draft.MapUrl);
         revision.AgeLabel = draft.AgeLabel;
         revision.CheckedAt = draft.CheckedAt;
         revision.ReviewDueAt = DraftValidation.ReviewDeadline(draft.CheckedAt);
@@ -40,7 +40,7 @@ internal sealed record RevisionContent(PlaceRevision Revision, Guid[] Tags, Cont
         {
             Id = Guid.NewGuid(),
             RevisionId = revision.Id,
-            SourceUrl = source.SourceUrl,
+            SourceUrl = DraftValidation.EscapeHttpsUrlText(source.SourceUrl),
             SourceType = source.SourceType,
             CheckedAt = source.CheckedAt,
             EvidenceNote = source.EvidenceNote
