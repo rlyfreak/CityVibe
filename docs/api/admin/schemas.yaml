@@ -94,21 +94,20 @@ ContentSourceInput:
       maxLength: 2000
 
 ContentSourceDto:
-  allOf:
-    - type: object
-      required: [id, sourceUrl, sourceType, checkedAt, evidenceNote]
-      properties:
-        id:
-          $ref: '#/Uuid'
-        sourceUrl:
-          type: string
-          format: uri
-        sourceType:
-          type: string
-        checkedAt:
-          $ref: '#/DateTime'
-        evidenceNote:
-          type: [string, "null"]
+  type: object
+  required: [id, sourceUrl, sourceType, checkedAt, evidenceNote]
+  properties:
+    id:
+      $ref: '#/Uuid'
+    sourceUrl:
+      type: string
+      format: uri
+    sourceType:
+      type: string
+    checkedAt:
+      $ref: '#/DateTime'
+    evidenceNote:
+      type: [string, "null"]
 
 RevisionMediaDto:
   type: object

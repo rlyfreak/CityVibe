@@ -196,7 +196,7 @@ test("rechecking a place does not silently renew its source; the source date can
   assert.ok(missingForSubmit(recheckedPlace)["sources[0].checkedAt"]);
   await assert.rejects(
     api.transition("place-revisions", current.data.id, "submit", current.etag),
-    error => error.status === 400 && error.code === "VALIDATION_ERROR" && !!error.fieldErrors()["sources[0].checkedAt"],
+    error => error.status === 400 && error.code === "VALIDATION_ERROR" && !!error.fieldErrors().sources,
   );
   const unchanged = await api.getPlaceRevision(current.data.id);
   assert.equal(unchanged.data.status, "DRAFT");

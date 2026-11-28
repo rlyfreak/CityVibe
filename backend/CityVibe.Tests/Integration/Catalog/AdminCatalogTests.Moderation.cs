@@ -396,8 +396,12 @@ public sealed partial class AdminCatalogTests
         var place = await Create(author, input);
         var draft = await ReadRevision(author, place.LatestRevisionId);
 
-        await Problem(await Moderate(author, draft, "submit"),
-            400, "VALIDATION_ERROR");
+        using var stale = await Moderate(author, draft, "submit");
+        await Status(stale, HttpStatusCode.BadRequest);
+        var problem = await stale.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("VALIDATION_ERROR", problem.GetProperty("code").GetString());
+        Assert.False(string.IsNullOrWhiteSpace(
+            problem.GetProperty("errors").GetProperty("sources")[0].GetString()));
         var current = await ReadRevision(author, draft.Dto.Id);
         Assert.Equal("DRAFT", current.Dto.Status);
         Assert.Equal(draft.ETag, current.ETag);
