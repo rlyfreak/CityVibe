@@ -7,9 +7,14 @@ param(
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'database-state.ps1')
+. (Join-Path $PSScriptRoot 'backup-path.ps1')
 $composeFile = Join-Path $PSScriptRoot '../../compose.release.yaml'
 $composeArgs = @('compose', '-p', $Project, '--env-file', (Resolve-Path -LiteralPath $EnvFile).Path, '-f', $composeFile)
-$archivePath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Archive)
+$archivePath = if ($Action -eq 'backup') {
+    Resolve-ReleaseBackupPath $Archive
+} else {
+    $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Archive)
+}
 $checksumPath = "$archivePath.sha256"
 $remote = '/tmp/cityvibe-' + [guid]::NewGuid().ToString('N') + '.dump'
 
@@ -19,10 +24,6 @@ function Invoke-Compose {
 }
 
 if ($Action -eq 'backup') {
-    if ((Test-Path -LiteralPath $archivePath) -or (Test-Path -LiteralPath $checksumPath)) {
-        throw 'Choose a new archive path.'
-    }
-
     $temporary = "$archivePath.$([guid]::NewGuid().ToString('N')).partial"
     try {
         Invoke-Compose exec -T postgres sh -eu -c 'exec pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc --no-owner --no-privileges -f "$1"' backup $remote
