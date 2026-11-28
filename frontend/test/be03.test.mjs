@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
-import { QueryClient, QueryObserver } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryObserver } from "@tanstack/react-query";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { StaticRouter, Route, Routes } from "react-router-dom";
@@ -66,6 +66,21 @@ test("removing the budget filter preserves other filters and distinguishes zero 
   assert.equal(filtersToParams(free).get("budget_max"), "0");
 });
 
+test("mock catalog applies the live strict budget contract", async context => {
+  const server = await testServer(context, "mock", fixtureFetch);
+  const { api } = await server.ssrLoadModule("/src/shared/api/client.ts");
+  const catalog = async budget => {
+    const params = new URLSearchParams(budget === undefined ? "" : { budget_max: String(budget) });
+    return (await api.places(params)).items.map(item => item.slug).sort();
+  };
+  assert.deepEqual(await catalog(0), ["demo-park"]);
+  assert.deepEqual(await catalog(500), ["demo-gallery", "demo-park"]);
+  const allowed = ["demo-gallery", "demo-museum", "demo-park"];
+  assert.deepEqual(await catalog(600), allowed);
+  assert.deepEqual(await catalog(1500), allowed);
+  assert.deepEqual(await catalog(), ["demo-cafe", ...allowed, "demo-studio"]);
+});
+
 test("catalog GET retries temporary failures and respects HTTP 4xx even with a damaged response body", async context => {
   const problem = (status, code) => ({ type: "about:blank", status, code, title: code, traceId: "" });
   const cases = [
@@ -107,6 +122,60 @@ test("catalog GET retries temporary failures and respects HTTP 4xx even with a d
     });
     assert.equal(calls, testCase.calls, `scenario ${index}`);
   }
+});
+
+test("restoring network does not replay 429, but refreshes successful and temporarily failed queries", { timeout: 15000 }, async context => {
+  const statuses = { limited: 429, unavailable: 503, loaded: 200 };
+  const calls = { limited: 0, unavailable: 0, loaded: 0 };
+  let reconnected = false;
+  const server = await testServer(context, "live", async path => {
+    const name = new URL(path, "http://localhost").searchParams.get("q");
+    calls[name]++;
+    const status = statuses[name];
+    if (status === 200 || reconnected) return Response.json({ items: [], total: 0 });
+    const code = status === 429 ? "RATE_LIMIT_EXCEEDED" : "SERVICE_UNAVAILABLE";
+    return Response.json({ status, code }, { status });
+  });
+  const { makeClient } = await server.ssrLoadModule("/src/app/App.tsx");
+  const { placesQueryOptions } = await server.ssrLoadModule("/src/shared/api/queries.ts");
+  const { DEFAULT_FILTERS } = await server.ssrLoadModule("/src/shared/lib.ts");
+  const queryClient = makeClient();
+  const previousNetworkState = onlineManager.isOnline();
+  onlineManager.setOnline(true);
+  queryClient.mount();
+  context.after(() => {
+    queryClient.unmount();
+    queryClient.clear();
+    onlineManager.setOnline(previousNetworkState);
+  });
+
+  const observers = Object.keys(statuses).map(name => {
+    const options = placesQueryOptions({ ...DEFAULT_FILTERS, q: name });
+    const observer = new QueryObserver(queryClient, { ...options, retry: false });
+    const stop = observer.subscribe(() => {});
+    context.after(stop);
+    return observer;
+  });
+  await Promise.all(observers.map(observer => observer.refetch()));
+  assert.deepEqual(calls, { limited: 1, unavailable: 1, loaded: 1 });
+
+  const refreshed = observers.slice(1).map(observer => new Promise(resolve => {
+    const stop = observer.subscribe(result => {
+      if (result.isSuccess && result.fetchStatus === "idle") {
+        stop();
+        resolve();
+      }
+    });
+    context.after(stop);
+  }));
+  onlineManager.setOnline(false);
+  reconnected = true;
+  onlineManager.setOnline(true);
+  await Promise.all(refreshed);
+  assert.deepEqual(calls, { limited: 1, unavailable: 2, loaded: 2 });
+  assert.equal(observers[0].getCurrentResult().error.status, 429);
+  assert.equal((await observers[0].refetch()).isSuccess, true);
+  assert.equal(calls.limited, 2);
 });
 
 test("a pending filtered catalog query does not show the previous results", async context => {
