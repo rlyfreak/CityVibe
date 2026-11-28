@@ -764,7 +764,6 @@ export async function handleMock(req: MockReq): Promise<MockRes> {
             title: x.r.title,
             description: x.r.description,
             placeCount: x.places.length,
-            cover: null,
           })),
         );
       }
@@ -777,11 +776,9 @@ export async function handleMock(req: MockReq): Promise<MockRes> {
         title: found.r.title,
         description: found.r.description,
         placeCount: found.places.length,
-        cover: null,
         places: found.places.map((x) => placeListItem(db, x.e, x.r)),
       });
     }
-
 
     /* ================= Авторизация ================= */
     if (seg[0] === "admin" && seg[1] === "auth") {
