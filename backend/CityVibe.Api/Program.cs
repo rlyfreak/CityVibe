@@ -14,7 +14,15 @@ var migrate = args is ["migrate"];
 var builder = WebApplication.CreateBuilder(
     provisionStaff || migrate ? Array.Empty<string>() : args);
 
-builder.WebHost.ConfigureKestrel(options => options.AddServerHeader = false);
+UnifiedHosting.Configure(builder);
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.AddServerHeader = false;
+    if (builder.Configuration.GetValue<bool>("Hosting:ServeFrontend"))
+    {
+        options.Limits.MaxRequestBodySize = 1024 * 1024;
+    }
+});
 
 builder.Services.AddControllers()
     .ConfigureApiBehaviorOptions(options =>
@@ -32,12 +40,7 @@ builder.Services.AddPublicApiRateLimiting(builder.Configuration);
 
 builder.Services.AddDbContext<AppDbContext>(options =>
 {
-    var connectionString = builder.Configuration
-        .GetConnectionString("DefaultConnection")
-        ?? throw new InvalidOperationException(
-            "Database connection string is missing.");
-
-    options.UseNpgsql(connectionString);
+    options.UseNpgsql(DatabaseConnection.Resolve(builder.Configuration));
 });
 
 builder.Services
@@ -70,12 +73,17 @@ if (migrate)
 }
 
 app.UseTrustedForwarding();
+app.UseRenderFreeEdge();
 
 app.UseExceptionHandler(errorApp =>
 {
     errorApp.Run(async context =>
     {
-        const int status = StatusCodes.Status500InternalServerError;
+        var exception = context.Features.Get<Microsoft.AspNetCore.Diagnostics.IExceptionHandlerFeature>()?.Error;
+        var status = exception is BadHttpRequestException { StatusCode: 413 }
+            && app.Configuration.GetValue<bool>("Hosting:ServeFrontend")
+            ? StatusCodes.Status413PayloadTooLarge
+            : StatusCodes.Status500InternalServerError;
 
         var problem = ApiProblems.FromStatus(context, status);
 
@@ -110,13 +118,14 @@ app.UseStatusCodePages(async statusContext =>
         .ExecuteAsync(context);
 });
 
+app.UseUnifiedFrontend();
 app.UseRouting();
 app.UsePublicApiRateLimiting();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseMiddleware<AdminCsrfMiddleware>();
 
-if (app.Environment.IsDevelopment())
+if (app.Environment.IsDevelopment() && !app.Configuration.GetValue<bool>("Hosting:ServeFrontend"))
 {
     app.MapOpenApi();
 }

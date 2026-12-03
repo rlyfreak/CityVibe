@@ -2,6 +2,10 @@
 
 Стек запускается на Docker Engine с Linux-контейнерами и Compose v2. Команды ниже рассчитаны на PowerShell 7 на Windows и Linux. Все команды выполняются из корня репозитория. PostgreSQL и Kestrel доступны только внутри Docker.
 
+Для отдельного локального одноадресного Demo и ограниченного стенда Render
+см. [render-demo.md](render-demo.md). Этот вариант не заменяет описанный здесь
+проверенный HTTPS-стенд и порядок production-миграций.
+
 ## Проверенная база и область применения
 
 На 28.11.2026 интеграция [`7667a42`](https://github.com/rlyfreak/CityVibe/commit/7667a4258787bc479ab768d703db6a2b4a2bcfb7) совпадает по

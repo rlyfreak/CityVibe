@@ -1,0 +1,31 @@
+# Free, synthetic-data-only Demo. Never upgrade this edge trust mode to a paid
+# service without a separate proxy/security review (see docs/render-demo.md).
+services:
+  - type: web
+    name: cityvibe-demo
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    autoDeployTrigger: "off"
+    healthCheckPath: /api/ready
+    dockerCommand: /bin/sh -c 'dotnet CityVibe.Api.dll migrate && exec dotnet CityVibe.Api.dll'
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: Hosting__RenderFreeEdge
+        value: "true"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: cityvibe-demo-db
+          property: connectionString
+
+databases:
+  - name: cityvibe-demo-db
+    plan: free
+    region: frankfurt
+    postgresMajorVersion: "17"
+    databaseName: cityvibe
+    user: cityvibe
+    ipAllowList: []

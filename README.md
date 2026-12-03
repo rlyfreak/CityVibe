@@ -29,6 +29,23 @@ CityVibe — a web platform for discovering urban places, leisure activities and
 - docs/ — документация проекта
 - .github/workflows/ — автоматизированные проверки
 
+## Единый локальный адрес (Demo / Render)
+
+После настройки `.env` с собственным паролем запустите:
+
+```powershell
+docker compose -f compose.unified.yaml up -d --build --wait
+```
+
+Сайт, API и вход команды доступны на [http://localhost:8080](http://localhost:8080).
+PostgreSQL не публикуется на хосте; миграции выполняются до запуска web.
+Это отдельный Compose-проект с собственными томами, не изменяющий существующий
+стенд. Для остановки используйте `docker compose -f compose.unified.yaml down`
+без `-v`. Для разработки с hot reload используйте обычный запуск ниже.
+
+[Render Demo: один Docker Web Service + Render PostgreSQL](docs/render-demo.md).
+Существующий HTTPS-стенд на Nginx остаётся штатным релизным и офлайн-резервом.
+
 ## Локальный запуск
 
 ### 1. Клонирование

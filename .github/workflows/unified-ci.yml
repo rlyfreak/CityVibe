@@ -1,0 +1,90 @@
+name: Unified Docker CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: unified-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+
+      - name: Build and start single-origin stack
+        run: |
+          docker compose --env-file .env.example -f compose.unified.yaml config --quiet
+          docker compose --env-file .env.example -f compose.unified.yaml up -d --build --wait --wait-timeout 180
+
+      - name: Local single-origin smoke
+        run: |
+          set -euo pipefail
+          base=http://localhost:8080
+          curl -fsS "$base/" | grep -q '<div id="root"'
+          curl -fsS "$base/admin/login" | grep -q '<div id="root"'
+          curl -fsS -I "$base/admin/login" | grep -qi 'content-security-policy:'
+          curl -fsS "$base/brand/logo-round.png" >/dev/null
+          curl -fsS "$base/api/health"
+          curl -fsS "$base/api/ready"
+          curl -fsS "$base/api/v1/config" | jq -e '.city.slug == "belgorod"'
+          curl -fsS "$base/api/v1/places" | jq -e '.total == 0 and .items == []'
+          curl -fsS "$base/api/v1/admin/auth/csrf" | jq -e '.requestToken | length > 0'
+          test "$(curl -sS -o /tmp/cityvibe-body -w '%{http_code}' "$base/api/v1/not-found")" = 404
+          jq -e '.code == "NOT_FOUND"' /tmp/cityvibe-body
+          for path in /api/not-found /assets/nonexistent.js /brand/nonexistent /fixtures/config.json /openapi/v1.json /swagger; do
+            test "$(curl -sS -o /dev/null -w '%{http_code}' "$base$path")" = 404
+          done
+          test "$(curl -sS -o /dev/null -w '%{http_code}' "$base/api/v1/admin/auth/me")" = 401
+          test "$(curl -sS -X POST -H 'Content-Type: application/json' -d '{}' -o /dev/null -w '%{http_code}' "$base/api/v1/admin/auth/login")" = 403
+
+      - name: Simulate the free Render edge (not a live Render test)
+        run: |
+          set -euo pipefail
+          docker run -d --name cityvibe-edge-ci --network cityvibe-unified_default \
+            -p 127.0.0.1:10000:10000 \
+            -e ASPNETCORE_ENVIRONMENT=Production -e Hosting__RenderFreeEdge=true \
+            -e RENDER=true -e RENDER_SERVICE_TYPE=web -e RENDER_EXTERNAL_HOSTNAME=cityvibe-ci.onrender.com -e PORT=10000 \
+            -e Database__Host=postgres -e Database__Name=cityvibe -e Database__User=cityvibe -e Database__Password=change_me \
+            -e RateLimiting__GeneralPermitLimit=3 -e RateLimiting__SearchPermitLimit=2 \
+            cityvibe-unified:local
+          base=http://127.0.0.1:10000
+          host='Host: cityvibe-ci.onrender.com'
+          for i in $(seq 1 30); do
+            if curl -fsS -H "$host" "$base/api/ready"; then break; fi
+            sleep 1
+          done
+          curl -fsS -H "$host" "$base/api/ready"
+          test "$(curl -sS -H "$host" -o /dev/null -w '%{http_code}' "$base/")" = 400
+          curl -fsS -H "$host" -H 'CF-Connecting-IP: 192.0.2.1' "$base/" | grep -q '<div id="root"'
+          curl -fsS -H "$host" -H 'CF-Connecting-IP: 192.0.2.2' -D /tmp/cityvibe-headers "$base/api/v1/admin/auth/csrf" | jq -e '.requestToken | length > 0'
+          grep -i '^set-cookie: cityvibe_csrf=' /tmp/cityvibe-headers | grep -qi '; secure'
+          for i in 1 2 3; do
+            curl -fsS -H "$host" -H 'CF-Connecting-IP: 192.0.2.3' -H "X-Forwarded-For: 198.51.100.$i" "$base/api/v1/config" >/dev/null
+          done
+          test "$(curl -sS -H "$host" -H 'CF-Connecting-IP: 192.0.2.3' -H 'X-Forwarded-For: 198.51.100.4' -o /dev/null -w '%{http_code}' "$base/api/v1/config")" = 429
+          curl -fsS -H "$host" -H 'CF-Connecting-IP: 192.0.2.4' "$base/api/v1/config" >/dev/null
+
+      - name: Logs on failure
+        if: failure()
+        run: |
+          docker compose --env-file .env.example -f compose.unified.yaml logs
+          docker logs cityvibe-edge-ci || true
+
+      - name: Stop isolated CI containers
+        if: always()
+        run: |
+          docker rm -f cityvibe-edge-ci 2>/dev/null || true
+          docker compose --env-file .env.example -f compose.unified.yaml down
