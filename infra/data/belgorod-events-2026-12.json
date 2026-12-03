@@ -1,0 +1,81 @@
+{
+  "citySlug": "belgorod",
+  "events": [
+    {
+      "slug": "announcement-gotoparty-2026-12-05",
+      "startsAt": "2026-12-05T18:00:00+03:00",
+      "categorySlug": "entertainment",
+      "tagSlugs": ["social", "new-experiences", "friends"],
+      "revision": {
+        "name": "ГотоParty — 5 декабря",
+        "description": "5 декабря 2026, 18:00 (МСК). Готическая вечеринка с DJ SerafimiX, darkwave и готик-роком. Вход: 400 ₽ с репостом анонса, 500 ₽ без репоста. Площадка: Мануфактура, 3-й этаж. Ближайшая остановка: Свято-Троицкий бульвар. Перед посещением уточните условия у организатора.",
+        "address": "Белгород, ул. Победы, 83Б, 3-й этаж",
+        "priceType": "RANGE",
+        "priceMinKopecks": 40000,
+        "priceMaxKopecks": 50000,
+        "mapUrl": "https://yandex.ru/maps/?mode=routes&rtext=50.595616%2C36.579450~50.592515%2C36.580297&rtt=pd",
+        "websiteUrl": "https://vk.com/wall-25947032_13407",
+        "checkedAt": "2026-12-03T21:15:00Z",
+        "sources": [{"sourceUrl": "https://bgd.dvizh.wtf/event/6387-gotoparty", "sourceType": "secondary", "checkedAt": "2026-12-03T21:15:00Z", "evidenceNote": "Агрегатор воспроизводит анонс площадки и ссылается на https://vk.com/wall-25947032_13407. Оригинальный пост не удалось открыть напрямую; редактору необходимо проверить оригинал перед отправкой на модерацию."}],
+        "media": []
+      }
+    },
+    {
+      "slug": "announcement-bgtu-open-day-2026-12-06",
+      "startsAt": "2026-12-06T10:00:00+03:00",
+      "categorySlug": "culture",
+      "tagSlugs": ["new-experiences", "solo", "family"],
+      "revision": {
+        "name": "День открытых дверей БГТУ — 6 декабря",
+        "description": "6 декабря 2026 (МСК). Регистрация с 10:00, встреча в концертном зале СДК в 11:00, знакомство с институтами с 12:00 до 13:00. Абитуриенты и родители смогут узнать о направлениях подготовки и работодателях. Площадка: Студенческий дворец культуры БГТУ им. В. Г. Шухова. Ближайшая остановка: Технологический университет. Стоимость в анонсе не указана.",
+        "address": "Белгород, ул. Костюкова, 46, корп. 4",
+        "priceType": "UNKNOWN",
+        "mapUrl": "https://yandex.ru/maps/?mode=routes&rtext=50.5782119%2C36.5926784~50.5823%2C36.595&rtt=pd",
+        "websiteUrl": "https://t.me/s/trueBSTU",
+        "checkedAt": "2026-12-03T21:15:00Z",
+        "sources": [{"sourceUrl": "https://t.me/s/trueBSTU", "sourceType": "official", "checkedAt": "2026-12-03T21:15:00Z", "evidenceNote": "Официальный канал БГТУ: анонс дня открытых дверей 6 декабря, регистрация с 10:00, концертный зал СДК в 11:00; пост https://t.me/trueBSTU/19001."}, {"sourceUrl": "https://www.afisha.ru/belgorod/other/sdk-bgtu-im-shuhova-130669/", "sourceType": "secondary", "checkedAt": "2026-12-03T21:15:00Z", "evidenceNote": "Адрес СДК: Костюкова, 46, корп. 4."}],
+        "media": []
+      }
+    },
+    {
+      "slug": "announcement-chay-2026-12-12",
+      "startsAt": "2026-12-12T18:00:00+03:00",
+      "categorySlug": "creative",
+      "tagSlugs": ["art", "social", "friends"],
+      "revision": {
+        "name": "Фестиваль авторского «ЧАЙ» — 12 декабря",
+        "description": "12 декабря 2026, 18:00 (МСК). Фестиваль белгородской авторской музыки, поэзии и изделий местных мастеров. В программе группы Wave, «Мечтатели не спят», «Марсиника» и «Ромео без джульетты». Билеты от 600 ₽. Площадка: Мануфактура, 3-й этаж. Ближайшая остановка: Свято-Троицкий бульвар.",
+        "address": "Белгород, ул. Победы, 83Б, 3-й этаж",
+        "priceType": "FROM",
+        "priceMinKopecks": 60000,
+        "ageLabel": "0+",
+        "mapUrl": "https://yandex.ru/maps/?mode=routes&rtext=50.595616%2C36.579450~50.592515%2C36.580297&rtt=pd",
+        "websiteUrl": "https://belgorod.qtickets.events/276004-festival-avtorskogo-chay",
+        "checkedAt": "2026-12-03T21:15:00Z",
+        "sources": [{"sourceUrl": "https://belgorod.qtickets.events/276004-festival-avtorskogo-chay", "sourceType": "official", "checkedAt": "2026-12-03T21:15:00Z", "evidenceNote": "Страница продажи билетов с текстом организатора: дата, время, адрес, программа, 0+, от 600 ₽ и ссылка на официальную страницу площадки."}],
+        "media": []
+      }
+    },
+    {
+      "slug": "announcement-aura-show-2026-12-12",
+      "startsAt": "2026-12-12T18:00:00+03:00",
+      "categorySlug": "culture",
+      "tagSlugs": ["art", "quiet", "couple", "with-friend"],
+      "revision": {
+        "name": "Аура Шоу: 100 лет музыки в кино — 12 декабря",
+        "description": "12 декабря 2026, 18:00 (МСК). Оркестр при свечах исполнит музыку из известных фильмов разных десятилетий. Продолжительность — 90 минут. Билеты от 1690 ₽, 12+. Площадка: Молодёжный культурный центр БелГУ. Ближайшая остановка: Свято-Троицкий бульвар.",
+        "address": "Белгород, ул. Победы, 85, корп. 16",
+        "priceType": "FROM",
+        "priceMinKopecks": 169000,
+        "durationMinMinutes": 90,
+        "durationMaxMinutes": 90,
+        "ageLabel": "12+",
+        "mapUrl": "https://yandex.ru/maps/?mode=routes&rtext=50.595616%2C36.579450~50.593810%2C36.577435&rtt=pd",
+        "websiteUrl": "https://aura-show.ru/kino/belgorod/",
+        "checkedAt": "2026-12-03T21:15:00Z",
+        "sources": [{"sourceUrl": "https://aura-show.ru/kino/belgorod/", "sourceType": "official", "checkedAt": "2026-12-03T21:15:00Z", "evidenceNote": "Организатор: 12.12.2026 в 18:00, Культурный центр БелГУ, 90 минут, 12+."}, {"sourceUrl": "https://bsuedu.ru/bsu/info/structure/news.php?struct=13134", "sourceType": "official", "checkedAt": "2026-12-03T21:15:00Z", "evidenceNote": "Официальный адрес МКЦ: Победы, 85, корпус 16."}, {"sourceUrl": "https://afisha.yandex.ru/belgorod/concert/places/kulturnyi-tsentr-belgu", "sourceType": "secondary", "checkedAt": "2026-12-03T21:15:00Z", "evidenceNote": "Цена от 1690 ₽ на странице площадки."}],
+        "media": []
+      }
+    }
+  ]
+}
