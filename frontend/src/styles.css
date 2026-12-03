@@ -1526,3 +1526,19 @@ input[type="range"]:disabled {
     transition: none;
   }
 }
+/* Preserve the date and other text on real announcement posters. */
+.place-card .art img.announcement-poster-image {
+  object-fit: contain;
+}
+.place-hero-art.announcement-poster .gallery-slide img {
+  aspect-ratio: auto;
+  height: auto;
+  max-height: 540px;
+  object-fit: contain;
+}
+.announcement-poster-source {
+  margin: 6px 0 0;
+}
+.announcement-poster-source a {
+  text-decoration: underline;
+}

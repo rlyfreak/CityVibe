@@ -5,6 +5,7 @@ import type { PlaceListItemDto } from "../api/types";
 import { useCategories } from "../api/queries";
 import { fmtPrice, fmtDuration, fmtDate } from "../lib";
 import { PlaceArt } from "./PlaceArt";
+import { getAnnouncementPoster } from "./announcementPoster";
 import { CategoryBadge } from "./bits";
 import { Icon } from "./icons";
 
@@ -19,7 +20,8 @@ export function PlaceCard({
   const catName =
     cats?.find((c) => c.slug === place.category)?.name ?? place.category;
   const [imgFailed, setImgFailed] = useState(false);
-  const media = place.media[0];
+  const poster = getAnnouncementPoster(place);
+  const media = place.media[0] ?? poster?.image;
   const { pathname, search } = useLocation();
 
   /* Проверяем, превышает ли верхняя граница цены заданный пользователем бюджет */
@@ -40,6 +42,7 @@ export function PlaceCard({
       <div className="art">
         {media && !imgFailed ? (
           <img
+            className={poster ? "announcement-poster-image" : undefined}
             src={media.url}
             alt={media.altText || place.name}
             loading="lazy"
