@@ -1,6 +1,6 @@
 import type { MediaDto, PlaceListItemDto } from "../api/types";
 
-/* Reviewed, bundled announcement covers for the December 2026 demo.
+/* Reviewed, bundled editorial covers for the CityVibe demo.
    They are not API Media entities; never send them to revision endpoints. */
 type AnnouncementPoster = {
   title: string;
@@ -40,10 +40,50 @@ const posters = new Map<string, AnnouncementPoster>([
     sourceUrl: "https://morepost.ru/belgorod/event/orkestr-pri-svechakh-aura-shou-100-let-muzyki-v-kino-belgorod-106346",
     sourceLabel: "Афиша Aura Show (MorePost)",
   }],
+  ["belgu-studencheskaya-campus", {
+    title: "БелГУ — кампус на Студенческой",
+    image: {
+      id: "cover-belgu-studencheskaya-campus",
+      url: new URL("../../assets/student-places/belgu-campus.webp", import.meta.url).href,
+      altText: "Фасад учебного корпуса БелГУ с колоннами на Студенческой",
+    },
+    sourceUrl: "https://bsuedu.ru/bsu/info/structure/detail.php?IBLOCK_ID=78&ID=2274",
+    sourceLabel: "НИУ «БелГУ»",
+  }],
+  ["bukep-sadovaya-campus", {
+    title: "БУКЭП — университетский кампус",
+    image: {
+      id: "cover-bukep-sadovaya-campus",
+      url: new URL("../../assets/student-places/bukep-campus.webp", import.meta.url).href,
+      altText: "Главный вход Белгородского университета кооперации, экономики и права",
+    },
+    sourceUrl: "https://vuzopedia.ru/vuz/3862",
+    sourceLabel: "Вузопедия — карточка БУКЭП",
+  }],
+  ["cmi-studencheskaya", {
+    title: "Центр молодёжных инициатив (ЦМИ)",
+    image: {
+      id: "cover-cmi-studencheskaya",
+      url: new URL("../../assets/student-places/cmi.webp", import.meta.url).href,
+      altText: "Студенческий фестиваль на сцене Центра молодёжных инициатив",
+    },
+    sourceUrl: "https://cmi31.ru/",
+    sourceLabel: "ЦМИ — официальный сайт",
+  }],
+  ["bgiik-korolyova-campus", {
+    title: "БГИИК — творческая площадка",
+    image: {
+      id: "cover-bgiik-korolyova-campus",
+      url: new URL("../../assets/student-places/bgiik.webp", import.meta.url).href,
+      altText: "Главный вход Белгородского государственного института искусств и культуры",
+    },
+    sourceUrl: "https://smapse.com/belgorod-state-institute-of-arts-and-culture-bsiik/",
+    sourceLabel: "SMAPSE — карточка БГИИК",
+  }],
 ]);
 
 // Require BOTH the original slug and title so changing the event/date cannot
-// silently attach the old cover to a new announcement. Real API media wins.
+// silently attach an unrelated editorial cover. Real API media wins.
 export function getAnnouncementPoster(
   place: Pick<PlaceListItemDto, "slug" | "name" | "media">,
 ): AnnouncementPoster | undefined {

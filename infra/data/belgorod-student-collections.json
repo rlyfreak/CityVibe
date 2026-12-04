@@ -1,0 +1,225 @@
+{
+  "citySlug": "belgorod",
+  "places": [
+    {
+      "slug": "belgu-studencheskaya-campus",
+      "categorySlug": "culture",
+      "tagSlugs": [
+        "new-experiences",
+        "solo"
+      ],
+      "nearestStop": "БелГУ (проспект Богдана Хмельницкого)",
+      "photo": {
+        "file": "belgu-campus.webp",
+        "sourcePage": "https://bsuedu.ru/bsu/info/structure/detail.php?IBLOCK_ID=78&ID=2274",
+        "imageUrl": "https://bsuedu.ru/bsu/info/structure/admin/images/bsu16.jpg",
+        "sourceLabel": "НИУ «БелГУ»",
+        "altText": "Фасад учебного корпуса БелГУ с колоннами на Студенческой"
+      },
+      "revision": {
+        "name": "БелГУ — кампус на Студенческой",
+        "description": "Учебный корпус № 1 НИУ «БелГУ» на Студенческой. Подойдёт абитуриентам, которые хотят познакомиться с университетом и узнать о поступлении. Это действующий учебный корпус, а не постоянно открытая туристическая площадка. Ближайшая остановка: БелГУ (проспект Богдана Хмельницкого). Перед поездкой уточните режим доступа и расписание у организатора.",
+        "address": "Белгород, ул. Студенческая, 14, корп. 1",
+        "websiteUrl": "https://bsuedu.ru/bsu/info/structure/detail.php?IBLOCK_ID=78&ID=2274",
+        "priceType": "UNKNOWN",
+        "checkedAt": "2026-12-04T01:23:00Z",
+        "mapUrl": "https://yandex.ru/maps/?mode=routes&rtext=50.621360%2C36.576246~50.621625%2C36.577180&rtt=pd",
+        "sources": [
+          {
+            "sourceUrl": "https://bsuedu.ru/bsu/info/structure/detail.php?IBLOCK_ID=78&ID=2274",
+            "sourceType": "official",
+            "checkedAt": "2026-12-04T01:23:00Z",
+            "evidenceNote": "Официальная страница университета с информацией для поступающих и фотографией корпуса на Студенческой."
+          },
+          {
+            "sourceUrl": "https://yandex.com/maps/4/belgorod/house/studencheskaya_ulitsa_14/Z08YcwBnSE0HQFtqfXpzcHphYA%3D%3D/inside/",
+            "sourceType": "secondary",
+            "checkedAt": "2026-12-04T01:23:00Z",
+            "evidenceNote": "Адрес и координаты корпуса."
+          },
+          {
+            "sourceUrl": "https://www.hubbmap.com/stops/154084/",
+            "sourceType": "secondary",
+            "checkedAt": "2026-12-04T01:23:00Z",
+            "evidenceNote": "Остановка БелГУ на проспекте Богдана Хмельницкого; координаты начала маршрута."
+          }
+        ],
+        "media": []
+      }
+    },
+    {
+      "slug": "bukep-sadovaya-campus",
+      "categorySlug": "culture",
+      "tagSlugs": [
+        "new-experiences",
+        "social"
+      ],
+      "nearestStop": "Студенческая улица",
+      "photo": {
+        "file": "bukep-campus.webp",
+        "sourcePage": "https://vuzopedia.ru/vuz/3862",
+        "imageUrl": "https://i.vuzopedia.ru/storage/app/resources/resize/1200_900_0_0_crop/img_b0ff38851ad14b209b994b7735ad8860.jpeg",
+        "sourceLabel": "Вузопедия — карточка БУКЭП",
+        "altText": "Главный вход Белгородского университета кооперации, экономики и права"
+      },
+      "revision": {
+        "name": "БУКЭП — университетский кампус",
+        "description": "Белгородский университет кооперации, экономики и права. Здесь развиваются студенческие объединения, научные и творческие проекты. Абитуриентам стоит следить за университетскими анонсами встреч и дней открытых дверей. Конкретное мероприятие и свободный вход не заявлены. Ближайшая остановка: Студенческая улица. Перед поездкой уточните режим доступа и расписание у организатора.",
+        "address": "Белгород, ул. Садовая, 116А",
+        "websiteUrl": "https://www.bukep.ru/",
+        "priceType": "UNKNOWN",
+        "checkedAt": "2026-12-04T01:23:00Z",
+        "mapUrl": "https://yandex.ru/maps/?mode=routes&rtext=50.623103%2C36.585822~50.623149%2C36.586522&rtt=pd",
+        "sources": [
+          {
+            "sourceUrl": "https://www.bukep.ru/assets/files/about_univ/otchet_samoobsl/_Othet_o_samoobsledovanii_2024.pdf",
+            "sourceType": "official",
+            "checkedAt": "2026-12-04T01:23:00Z",
+            "evidenceNote": "Отчёт университета подтверждает адрес и направления деятельности. Актуальные условия посещения нужно уточнить."
+          },
+          {
+            "sourceUrl": "https://aspnet-unesco.ru/school/203",
+            "sourceType": "secondary",
+            "checkedAt": "2026-12-04T01:23:00Z",
+            "evidenceNote": "Карточка университета в сети ассоциированных школ ЮНЕСКО: адрес и сведения об активности."
+          },
+          {
+            "sourceUrl": "https://yandex.com/maps/4/belgorod/house/Z08Ycw9mTEcFQFtqfXpzcn1nbQ%3D%3D/",
+            "sourceType": "secondary",
+            "checkedAt": "2026-12-04T01:23:00Z",
+            "evidenceNote": "Адрес и координаты здания."
+          },
+          {
+            "sourceUrl": "https://www.hubbmap.com/stops/154100/",
+            "sourceType": "secondary",
+            "checkedAt": "2026-12-04T01:23:00Z",
+            "evidenceNote": "Остановка Студенческая улица на Садовой; координаты начала маршрута."
+          }
+        ],
+        "media": []
+      }
+    },
+    {
+      "slug": "cmi-studencheskaya",
+      "categorySlug": "creative",
+      "tagSlugs": [
+        "art",
+        "social",
+        "friends"
+      ],
+      "nearestStop": "БелГУ (Студенческая улица)",
+      "photo": {
+        "file": "cmi.webp",
+        "sourcePage": "https://cmi31.ru/",
+        "imageUrl": "https://cmi31.ru/images/site/carusel/zZ7oLidZzxU.jpg",
+        "sourceLabel": "ЦМИ — официальный сайт",
+        "altText": "Студенческий фестиваль на сцене Центра молодёжных инициатив"
+      },
+      "revision": {
+        "name": "Центр молодёжных инициатив (ЦМИ)",
+        "description": "Молодёжная площадка Белгорода для творческих проектов, фестивалей, КВН и встреч студенческих объединений. Подойдёт тем, кто хочет найти единомышленников или выбрать событие после пар. Конкретное событие выбирайте в актуальной афише ЦМИ. Ближайшая остановка: БелГУ (Студенческая улица). Перед поездкой уточните режим доступа и расписание у организатора.",
+        "address": "Белгород, ул. Студенческая, 17А",
+        "websiteUrl": "https://cmi31.ru/",
+        "priceType": "UNKNOWN",
+        "checkedAt": "2026-12-04T01:23:00Z",
+        "mapUrl": "https://yandex.ru/maps/?mode=routes&rtext=50.6205530%2C36.5751890~50.619687%2C36.575095&rtt=pd",
+        "sources": [
+          {
+            "sourceUrl": "https://cmi31.ru/",
+            "sourceType": "official",
+            "checkedAt": "2026-12-04T01:23:00Z",
+            "evidenceNote": "Официальная страница ЦМИ: адрес, деятельность и афиша; фотография со студенческого фестиваля в карусели сайта."
+          },
+          {
+            "sourceUrl": "https://yandex.com/maps/4/belgorod/house/studencheskaya_ulitsa_17a/Z08YcwBlSUwCQFtqfXpweHprYg%3D%3D/",
+            "sourceType": "secondary",
+            "checkedAt": "2026-12-04T01:23:00Z",
+            "evidenceNote": "Адрес и координаты центра."
+          },
+          {
+            "sourceUrl": "https://www.hubbmap.com/stops/166812/",
+            "sourceType": "secondary",
+            "checkedAt": "2026-12-04T01:23:00Z",
+            "evidenceNote": "Координаты остановки БелГУ на Студенческой."
+          }
+        ],
+        "media": []
+      }
+    },
+    {
+      "slug": "bgiik-korolyova-campus",
+      "categorySlug": "creative",
+      "tagSlugs": [
+        "art",
+        "new-experiences",
+        "with-friend"
+      ],
+      "nearestStop": "Кинотеатр «Русич»",
+      "photo": {
+        "file": "bgiik.webp",
+        "sourcePage": "https://smapse.com/belgorod-state-institute-of-arts-and-culture-bsiik/",
+        "imageUrl": "https://smapse.com/storage/2023/07/smapse-belgorodskij-gosudarstvennyj-institut-iskusstv-i-kul-tury.jpg",
+        "sourceLabel": "SMAPSE — карточка БГИИК",
+        "altText": "Главный вход Белгородского государственного института искусств и культуры"
+      },
+      "revision": {
+        "name": "БГИИК — творческая площадка",
+        "description": "Белгородский государственный институт искусств и культуры, главный корпус. Здесь обучают творческим специальностям и работают студенческие коллективы. Следите за объявлениями института о концертах, выставках и открытых мероприятиях. Это карточка площадки, а не билет на конкретное событие. Ближайшая остановка: Кинотеатр «Русич». Перед поездкой уточните режим доступа и расписание у организатора.",
+        "address": "Белгород, ул. Королёва, 7",
+        "websiteUrl": "https://bgiik.ru/",
+        "priceType": "UNKNOWN",
+        "checkedAt": "2026-12-04T01:23:00Z",
+        "mapUrl": "https://yandex.ru/maps/?mode=routes&rtext=50.575172359%2C36.5828704~50.575071%2C36.579874&rtt=pd",
+        "sources": [
+          {
+            "sourceUrl": "https://www.culture.ru/institutes/38147/belgorodskii-gosudarstvennyi-institut-iskusstv-i-kultury",
+            "sourceType": "official",
+            "checkedAt": "2026-12-04T01:23:00Z",
+            "evidenceNote": "Государственный портал Культура.РФ: описание института, адрес и творческая деятельность."
+          },
+          {
+            "sourceUrl": "https://bgiik.ru/",
+            "sourceType": "official",
+            "checkedAt": "2026-12-04T01:23:00Z",
+            "evidenceNote": "Официальный сайт института с новостями и анонсами."
+          },
+          {
+            "sourceUrl": "https://yandex.com/maps/4/belgorod/house/ulitsa_korolyova_7/Z08YcwBpQUIDQFtqfXl2dHxkZQ%3D%3D/",
+            "sourceType": "secondary",
+            "checkedAt": "2026-12-04T01:23:00Z",
+            "evidenceNote": "Координаты главного корпуса."
+          },
+          {
+            "sourceUrl": "https://yandex.com/maps/4/belgorod/stops/1543271226/",
+            "sourceType": "secondary",
+            "checkedAt": "2026-12-04T01:23:00Z",
+            "evidenceNote": "Остановка Кинотеатр Русич, координаты начала маршрута."
+          }
+        ],
+        "media": []
+      }
+    }
+  ],
+  "collections": [
+    {
+      "slug": "student-campus-belgorod",
+      "title": "Студенческий городок",
+      "description": "Два белгородских университета для знакомства с учебными площадками, студенческой жизнью и возможностями поступления. Уточняйте доступ в корпуса заранее.",
+      "reviewDueAt": "2027-01-03T01:23:00Z",
+      "placeSlugs": [
+        "belgu-studencheskaya-campus",
+        "bukep-sadovaya-campus"
+      ]
+    },
+    {
+      "slug": "creative-after-classes-belgorod",
+      "title": "Творчество после пар",
+      "description": "Молодёжные фестивали, студенческое творчество и культурная жизнь Белгорода: ЦМИ и институт искусств и культуры. Смотрите актуальную афишу площадок перед визитом.",
+      "reviewDueAt": "2027-01-03T01:23:00Z",
+      "placeSlugs": [
+        "cmi-studencheskaya",
+        "bgiik-korolyova-campus"
+      ]
+    }
+  ]
+}

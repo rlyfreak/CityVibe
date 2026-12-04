@@ -35,3 +35,27 @@ test("do not show stale or unrelated posters or override API media", () => {
   }
   assert.equal(getAnnouncementPoster({ slug: "announcement-gotoparty-2026-12-05", name: "ГотоParty — 5 декабря", media: [] }), undefined);
 });
+
+test("every student place has a matching bundled real photo and attribution", async () => {
+  const data = JSON.parse(await readFile(new URL("../../infra/data/belgorod-student-collections.json", import.meta.url), "utf8"));
+  assert.equal(data.places.length, 4);
+  assert.equal(data.collections.length, 2);
+  for (const { slug, revision, photo } of data.places) {
+    const cover = getAnnouncementPoster({ slug, name: revision.name, media: [] });
+    assert.ok(cover, slug);
+    assert.equal(cover.sourceUrl, photo.sourcePage);
+    assert.equal(cover.sourceLabel, photo.sourceLabel);
+    assert.equal(cover.image.altText, photo.altText);
+    assert.ok(cover.image.url.endsWith("/student-places/" + photo.file));
+    const buffer = await readFile(new URL(cover.image.url));
+    assert.ok(buffer.length > 1000);
+    assert.equal(buffer.subarray(0, 4).toString(), "RIFF");
+    assert.equal(buffer.subarray(8, 12).toString(), "WEBP");
+    assert.equal(getAnnouncementPoster({ slug, name: revision.name + " (другое место)", media: [] }), undefined);
+    assert.equal(getAnnouncementPoster({ slug, name: revision.name, media: [{ id: "api", url: "/media/123" }] }), undefined);
+  }
+  for (const collection of data.collections) {
+    assert.equal(collection.placeSlugs.length, 2);
+    assert.ok(collection.placeSlugs.every(slug => data.places.some(p => p.slug === slug)));
+  }
+});
