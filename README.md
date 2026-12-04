@@ -44,6 +44,8 @@ PostgreSQL не публикуется на хосте; миграции вып�
 без `-v`. Для разработки с hot reload используйте обычный запуск ниже.
 
 [Render Demo: один Docker Web Service + Render PostgreSQL](docs/render-demo.md).
+Render запускает `/app/render-start.sh`: сначала миграции, затем web.
+Локальные Compose-команды сохраняют отдельный этап миграций.
 Существующий HTTPS-стенд на Nginx остаётся штатным релизным и офлайн-резервом.
 
 ## Локальный запуск

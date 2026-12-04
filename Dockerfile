@@ -33,6 +33,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/* \
     && mkdir -p /home/app/.aspnet/DataProtection-Keys \
     && chown -R app:app /home/app/.aspnet
+COPY --chmod=755 infra/scripts/render-start.sh /app/render-start.sh
 ENV Hosting__ServeFrontend=true
 EXPOSE 8080
 USER app
