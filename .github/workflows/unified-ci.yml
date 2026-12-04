@@ -53,20 +53,27 @@ jobs:
       - name: Simulate the free Render edge (not a live Render test)
         run: |
           set -euo pipefail
+          # Test the actual Blueprint command against a fresh database, not the
+          # default Dockerfile CMD or an already migrated database.
+          render_command="$(sed -n 's/^    dockerCommand: //p' render.yaml)"
+          test "$render_command" = /app/render-start.sh
+          docker compose --env-file .env.example -f compose.unified.yaml exec -T postgres \
+            createdb -U cityvibe cityvibe_render_ci
           docker run -d --name cityvibe-edge-ci --network cityvibe-unified_default \
             -p 127.0.0.1:10000:10000 \
             -e ASPNETCORE_ENVIRONMENT=Production -e Hosting__RenderFreeEdge=true \
             -e RENDER=true -e RENDER_SERVICE_TYPE=web -e RENDER_EXTERNAL_HOSTNAME=cityvibe-ci.onrender.com -e PORT=10000 \
-            -e Database__Host=postgres -e Database__Name=cityvibe -e Database__User=cityvibe -e Database__Password=change_me \
+            -e Database__Host=postgres -e Database__Name=cityvibe_render_ci -e Database__User=cityvibe -e Database__Password=change_me \
             -e RateLimiting__GeneralPermitLimit=3 -e RateLimiting__SearchPermitLimit=2 \
-            cityvibe-unified:local
+            cityvibe-unified:local "$render_command"
           base=http://127.0.0.1:10000
           host='Host: cityvibe-ci.onrender.com'
-          for i in $(seq 1 30); do
+          for i in $(seq 1 90); do
             if curl -fsS -H "$host" "$base/api/ready"; then break; fi
             sleep 1
           done
           curl -fsS -H "$host" "$base/api/ready"
+          docker exec cityvibe-edge-ci test -x /app/render-start.sh
           test "$(curl -sS -H "$host" -o /dev/null -w '%{http_code}' "$base/")" = 400
           curl -fsS -H "$host" -H 'CF-Connecting-IP: 192.0.2.1' "$base/" | grep -q '<div id="root"'
           curl -fsS -H "$host" -H 'CF-Connecting-IP: 192.0.2.2' -D /tmp/cityvibe-headers "$base/api/v1/admin/auth/csrf" | jq -e '.requestToken | length > 0'

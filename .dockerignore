@@ -19,6 +19,8 @@ backend/CityVibe.Api/obj/
 !infra/
 !infra/nginx/
 !infra/nginx/cityvibe.conf
+!infra/scripts/
+!infra/scripts/render-start.sh
 frontend/public/fixtures/
 frontend/node_modules/
 frontend/dist/

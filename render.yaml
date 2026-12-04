@@ -10,7 +10,7 @@ services:
     dockerContext: .
     autoDeployTrigger: "off"
     healthCheckPath: /api/ready
-    dockerCommand: /bin/sh -c 'dotnet CityVibe.Api.dll migrate && exec dotnet CityVibe.Api.dll'
+    dockerCommand: /app/render-start.sh
     envVars:
       - key: ASPNETCORE_ENVIRONMENT
         value: Production
