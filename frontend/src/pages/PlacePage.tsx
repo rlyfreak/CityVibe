@@ -19,6 +19,7 @@ import { Icon } from "../shared/ui/icons";
 import { useToast } from "../shared/ui/Toasts";
 import NotFoundPage from "./NotFoundPage";
 import { Gallery } from "../shared/ui/Gallery";
+import { getAnnouncementPoster } from "../shared/ui/announcementPoster";
 
 export default function PlacePage() {
   const { slug = "" } = useParams();
@@ -56,6 +57,7 @@ export default function PlacePage() {
 
   const catName = cats?.find((c) => c.slug === p.category)?.name ?? p.category;
   const mapUrl = p.mapUrl || buildMapUrl(p.address);
+  const poster = getAnnouncementPoster(p);
 
   const copyAddress = async () => {
     try {
@@ -88,14 +90,20 @@ export default function PlacePage() {
       </Link>
       <div className="place-layout">
         <article>
-          <div className="place-hero-art">
+          <div className={poster ? "place-hero-art announcement-poster" : "place-hero-art"}>
             <Gallery
-              media={p.media}
+              key={poster?.image.id ?? p.id}
+              media={poster ? [poster.image] : p.media}
               name={p.name}
               category={p.category}
               slug={p.slug}
             />
           </div>
+          {poster && (
+            <p className="small muted announcement-poster-source">
+              Источник изображения: <a href={poster.sourceUrl} target="_blank" rel="noopener noreferrer">{poster.sourceLabel}</a>
+            </p>
+          )}
           <div className="row wrap" style={{ marginTop: 14 }}>
             <CategoryBadge slug={p.category} name={catName} />
             {p.ageLabel && (
